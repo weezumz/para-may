@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Para Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <div id="login-screen">
+    <section class="login-card">
+      <div class="brand-row">
+        <span class="logo-mark"><img src="para-logo.png" alt="Para" /></span>
+        <span class="brand-name">Para</span>
+        <span class="brand-badge">Admin</span>
+      </div>
+      <h1>Admin Sign In</h1>
+      <p>Manage routes, reports, users, fares, and operating quality.</p>
+      <div class="field">
+        <label for="login-email">Email</label>
+        <input type="email" id="login-email" placeholder="admin@para.ph" autocomplete="email" />
+      </div>
+      <div class="field">
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" placeholder="Enter password" autocomplete="current-password" />
+      </div>
+      <button class="btn btn-primary btn-block" id="login-btn">Sign In</button>
+      <div class="notice error" id="login-error"></div>
+    </section>
+  </div>
+
+  <div id="app-shell">
+    <aside>
+      <div class="sidebar-logo">
+        <span class="logo-mark"><img src="para-logo.png" alt="Para" /></span>
+        <span class="brand-name">Para</span>
+        <span class="brand-badge">Admin</span>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Operate</div>
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </span><span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="routebuilder">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+          </span><span>Route Builder</span>
+        </button>
+        <button class="nav-item" data-view="routes">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+          </span><span>Routes</span>
+        </button>
+        <button class="nav-item" data-view="reports">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 2H21l-3 6 3 6H8.5l-1-2H5a2 2 0 00-2 2z"/></svg>
+          </span><span>Reports</span><span class="nav-count" id="nav-report-count">0</span>
+        </button>
+
+        <div class="nav-section-label">Manage</div>
+        <button class="nav-item" data-view="users">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </span><span>Users</span>
+        </button>
+        <button class="nav-item" data-view="fares">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          </span><span>Fares</span>
+        </button>
+        <button class="nav-item" data-view="notifications">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          </span><span>Notifications</span>
+        </button>
+        <div class="nav-section-label">Tools</div>
+        <button class="nav-item" data-view="analytics">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          </span><span>Analytics</span>
+        </button>
+        <button class="nav-item" data-view="bulkupload">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+          </span><span>Bulk Import</span>
+        </button>
+      </nav>
+      <div class="sidebar-signout">
+        <button class="btn btn-subtle btn-block" id="signout-btn">Sign Out</button>
+      </div>
+    </aside>
+    <div id="sidebar-overlay"></div>
+
+    <main>
+      <header class="topbar">
+        <div class="topbar-title">
+          <button class="hamburger" id="hamburger-btn" aria-label="Open menu">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div>
+            <h1 id="page-title">Dashboard</h1>
+            <p id="page-subtitle">System overview and action queue</p>
+          </div>
+        </div>
+        <div class="user-chip">
+          <div class="avatar" id="user-avatar">A</div>
+          <span id="user-email-display"></span>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="view active" id="view-dashboard">
+          <div class="stats-row">
+            <article class="stat-card"><span class="label">Routes</span><strong id="stat-routes">0</strong><small id="stat-routes-sub">0 missing fares</small></article>
+            <article class="stat-card"><span class="label">Reports</span><strong id="stat-reports">0</strong><small id="stat-reports-sub">0 unresolved</small></article>
+            <article class="stat-card"><span class="label">Feedback</span><strong id="stat-feedback">0%</strong><small id="stat-feedback-sub">positive commute feedback</small></article>
+            <article class="stat-card"><span class="label">Users</span><strong id="stat-users">0</strong><small id="stat-users-sub">registered accounts</small></article>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="panel span-2">
+              <div class="panel-header">
+                <div>
+                  <h2>Action Queue</h2>
+                  <p>Issues that should be fixed before publishing more route changes.</p>
+                </div>
+                <button class="btn btn-subtle" data-goto="reports">Open Reports</button>
+              </div>
+              <div id="dashboard-action-list" class="action-list"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><h2>Route Health</h2><p>Data completeness by route.</p></div>
+              </div>
+              <div class="chart-box"><canvas id="dash-chart-health"></canvas></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><h2>Reports by Category</h2><p>Most common problems.</p></div>
+              </div>
+              <div class="chart-box"><canvas id="dash-chart-reports"></canvas></div>
+            </article>
+          </div>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div><h2>Recently Changed Routes</h2><p>Latest rows from the route table.</p></div>
+              <button class="btn btn-subtle" data-goto="routes">Manage Routes</button>
+            </div>
+            <div id="dashboard-routes-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-routebuilder">
+          <div class="stepper">
+            <div class="rb-step active" data-step="1"><span>1</span>Route Info</div>
+            <div class="rb-step" data-step="2"><span>2</span>Map & Stops</div>
+            <div class="rb-step" data-step="3"><span>3</span>Review & Push</div>
+          </div>
+
+          <div class="rb-panel" id="rb-step1">
+            <article class="panel padded">
+              <div class="panel-title-block">
+                <h2>Route Information</h2>
+                <p>Build a GTFS-like route, then optionally create its return route using the same stops in reverse order.</p>
+              </div>
+              <div class="form-grid two">
+                <div class="field">
+                  <label for="rb-type">Route Type</label>
+                  <select id="rb-type">
+                    <option value="">Select type...</option>
+                    <option value="PUJ" data-route-type="1" data-agency="LTFRB">Jeepney (PUJ)</option>
+                    <option value="PUB" data-route-type="3" data-agency="LTFRB">Bus (PUB)</option>
+                    <option value="UV" data-route-type="4" data-agency="LTFRB">UV Express</option>
+                    <option value="TODA" data-route-type="6" data-agency="TODA">Tricycle (TODA)</option>
+                    <option value="ROUTE" data-route-type="5" data-agency="LRTA">Train (ROUTE)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="rb-suffix">Route Suffix</label>
+                  <input id="rb-suffix" placeholder="SVLN_TODA_DELMUNDO" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="rb-longname">Forward Route Name</label>
+                <input id="rb-longname" placeholder="SVLN TODA - Delmundo" />
+              </div>
+              <div class="form-grid two">
+                <div class="field">
+                  <label for="rb-agency">Agency ID</label>
+                  <input id="rb-agency" readonly />
+                </div>
+                <div class="field">
+                  <label for="rb-id-preview">Forward Route ID</label>
+                  <input id="rb-id-preview" readonly />
+                </div>
+              </div>
+              <label class="toggle-row">
+                <input type="checkbox" id="rb-return-enabled" checked />
+                <span>Create back-to-back return route with the same stops reversed</span>
+              </label>
+              <div class="form-grid two" id="rb-return-fields">
+                <div class="field">
+                  <label for="rb-return-id">Return Route ID</label>
+                  <input id="rb-return-id" />
+                </div>
+                <div class="field">
+                  <label for="rb-return-longname">Return Route Name</label>
+                  <input id="rb-return-longname" placeholder="Delmundo - SVLN TODA" />
+                </div>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" id="rb-next1" disabled>Next: Map & Stops</button>
+              </div>
+            </article>
+          </div>
+
+          <div class="rb-panel" id="rb-step2" style="display:none">
+            <article class="panel padded">
+              <div class="rb-map-container">
+                <div class="rb-search-bar">
+                  <div class="rb-pin-row">
+                    <input id="rb-origin-input" placeholder="Search origin..." autocomplete="off" />
+                    <button class="btn btn-pin" id="rb-pin-origin" title="Click map to set origin">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                      Pin Origin
+                    </button>
+                  </div>
+                  <div class="rb-pin-row">
+                    <input id="rb-dest-input" placeholder="Search destination..." autocomplete="off" />
+                    <button class="btn btn-pin" id="rb-pin-dest" title="Click map to set destination">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                      Pin Destination
+                    </button>
+                  </div>
+                </div>
+                <div class="rb-search-results left" id="rb-origin-results"></div>
+                <div class="rb-search-results right" id="rb-dest-results"></div>
+                <div id="rb-pin-hint" class="rb-pin-hint" style="display:none"></div>
+                <div class="rb-mode-toggle">
+                  <button class="rb-mode-btn active" data-mode="route">Route Drawing</button>
+                  <button class="rb-mode-btn" data-mode="stops">Stop Placement</button>
+                </div>
+                <div id="rb-map"></div>
+              </div>
+              <div id="rb-stops-panel" class="rb-stops-panel" style="display:none">
+                <div class="rb-stops-header">
+                  Stops (<span id="rb-stop-count">0</span>) - click the map to place stops on the route
+                </div>
+                <div id="rb-stops-list"></div>
+              </div>
+              <div class="form-actions split">
+                <button class="btn btn-subtle" id="rb-back2">Back</button>
+                <div>
+                  <button class="btn btn-danger-soft" id="rb-clear-route">Clear All</button>
+                  <button class="btn btn-primary" id="rb-next2" disabled>Next: Preview</button>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="rb-panel" id="rb-step3" style="display:none">
+            <article class="panel padded">
+              <div class="panel-title-block">
+                <h2>Review & Push to Supabase</h2>
+                <p>Review the generated route, trips, shapes, and stop times before writing.</p>
+              </div>
+              <div id="rb-summary"></div>
+              <div class="form-actions split">
+                <button class="btn btn-subtle" id="rb-back3">Back</button>
+                <button class="btn btn-primary" id="rb-push">Approve & Push</button>
+              </div>
+              <div id="rb-push-result"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-routes">
+          <article class="panel">
+            <div class="panel-header">
+              <div><h2>Route Management</h2><p>Edit routes, delete invalid data, and inspect related trips/stops.</p></div>
+              <div class="actions">
+                <select id="rs-type-filter" class="search-input">
+                  <option value="">All Types</option>
+                  <option value="1">Jeepney</option>
+                  <option value="3">Bus</option>
+                  <option value="4">UV Express</option>
+                  <option value="tricycle">Tricycle</option>
+                  <option value="5">Train</option>
+                </select>
+                <input type="text" class="search-input" id="rs-search" placeholder="Search routes..." />
+              </div>
+            </div>
+            <div id="rs-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-reports">
+          <div class="stats-row compact">
+            <article class="stat-card"><span class="label">Open Reports</span><strong id="report-kpi-open">0</strong><small>needs review</small></article>
+            <article class="stat-card"><span class="label">Wrong Route Info</span><strong id="report-kpi-route">0</strong><small>route-data issues</small></article>
+            <article class="stat-card"><span class="label">Negative Feedback</span><strong id="report-kpi-negative">0</strong><small>commute or leg feedback</small></article>
+            <article class="stat-card"><span class="label">Safety</span><strong id="report-kpi-safety">0</strong><small>safety concern reports</small></article>
+          </div>
+          <article class="panel">
+            <div class="panel-header">
+              <div><h2>Reports Inbox</h2><p>Reports from the app plus feedback from completed commutes.</p></div>
+              <div class="actions">
+                <select id="reports-type-filter" class="search-input">
+                  <option value="">All Signals</option>
+                  <option value="report">Reports</option>
+                  <option value="commute">Commute Feedback</option>
+                  <option value="leg">Leg Feedback</option>
+                </select>
+                <select id="reports-status-filter" class="search-input">
+                  <option value="">All Status</option>
+                  <option value="open">Open</option>
+                  <option value="reviewing">Reviewing</option>
+                  <option value="resolved">Resolved</option>
+                </select>
+                <input type="text" class="search-input" id="reports-search" placeholder="Search route, text, category..." />
+              </div>
+            </div>
+            <div id="reports-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-users">
+          <article class="panel">
+            <div class="panel-header">
+              <div><h2>User Management</h2><p>Create, edit, and delete user accounts via the admin Edge Function.</p></div>
+              <div class="actions">
+                <button class="btn btn-primary" id="user-create-btn">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="vertical-align:-2px;margin-right:4px"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  Invite User
+                </button>
+                <input type="text" class="search-input" id="users-search" placeholder="Search email or name..." />
+              </div>
+            </div>
+            <div id="users-warning" class="inline-hint"></div>
+            <div id="users-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-fares">
+          <article class="panel">
+            <div class="panel-header">
+              <div><h2>Fare Management</h2><p>Set route fares and preview sample pricing.</p></div>
+              <div class="actions">
+                <select id="fares-type-filter" class="search-input">
+                  <option value="">All Types</option>
+                  <option value="1">Jeepney</option>
+                  <option value="3">Bus</option>
+                  <option value="4">UV Express</option>
+                  <option value="tricycle">Tricycle</option>
+                  <option value="5">Train</option>
+                </select>
+                <input type="text" class="search-input" id="fares-search" placeholder="Search routes..." />
+                <button class="btn btn-subtle" id="bulk-edit-fares-btn">Bulk Edit</button>
+                <button class="btn btn-success" id="bulk-save-fares-btn" style="display:none">Save All</button>
+                <button class="btn btn-danger-soft" id="bulk-cancel-fares-btn" style="display:none">Cancel</button>
+              </div>
+            </div>
+            <div id="fares-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+          </article>
+          <article class="panel padded">
+            <div class="panel-title-block">
+              <h2>Discount Rules</h2>
+              <p>Local-only admin settings for quick fare calculations.</p>
+            </div>
+            <div class="discount-grid">
+              <div class="discount-card"><span>Student</span><input type="number" id="disc-student" min="0" max="100" step="1" value="20" /><button class="btn btn-subtle" onclick="saveDiscount('student')">Save</button></div>
+              <div class="discount-card"><span>Senior</span><input type="number" id="disc-senior" min="0" max="100" step="1" value="20" /><button class="btn btn-subtle" onclick="saveDiscount('senior')">Save</button></div>
+              <div class="discount-card"><span>PWD</span><input type="number" id="disc-pwd" min="0" max="100" step="1" value="20" /><button class="btn btn-subtle" onclick="saveDiscount('pwd')">Save</button></div>
+            </div>
+          </article>
+        </section>
+
+        <section class="view" id="view-notifications">
+          <article class="panel">
+            <div class="panel-header">
+              <div><h2>Push Notifications</h2><p>Send notifications to all users or a specific user's device.</p></div>
+              <div class="actions">
+                <button class="btn btn-primary" id="notif-create-btn">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="vertical-align:-2px;margin-right:4px"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  Send Notification
+                </button>
+              </div>
+            </div>
+            <div class="notice warn" id="notif-setup-hint" style="margin:0 0 16px">
+              <strong>Setup required:</strong> Deploy the <code>send-notification</code> Edge Function and add your <code>FIREBASE_SERVICE_ACCOUNT_KEY</code> secret in Supabase (download from Firebase Console → Project Settings → Service Accounts). See <code>admin/edge-functions/send-notification/</code>.
+            </div>
+            <div id="notif-table" class="table-wrap"><div class="table-loading">Loading history...</div></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-analytics">
+          <div class="stats-row compact">
+            <article class="stat-card"><span class="label">Trips</span><strong id="kpi-trips">0</strong><small id="kpi-trips-sub">scheduled rows</small></article>
+            <article class="stat-card"><span class="label">Stops</span><strong id="kpi-stops">0</strong><small id="kpi-stops-sub">route stop points</small></article>
+            <article class="stat-card"><span class="label">Shape Points</span><strong id="kpi-shapes">0</strong><small>map geometry</small></article>
+            <article class="stat-card"><span class="label">Saved Routes</span><strong id="kpi-saved">0</strong><small>user favorites</small></article>
+          </div>
+          <div class="analytics-grid">
+            <article class="panel"><div class="panel-header"><div><h2>Routes by Type</h2><p>Modal coverage.</p></div></div><div class="chart-box tall"><canvas id="chart-routes-type"></canvas></div></article>
+            <article class="panel"><div class="panel-header"><div><h2>Feedback Sentiment</h2><p>Positive vs negative signals.</p></div></div><div class="chart-box tall"><canvas id="chart-feedback"></canvas></div></article>
+            <article class="panel"><div class="panel-header"><div><h2>Trip Direction</h2><p>Outbound and inbound balance.</p></div></div><div class="chart-box tall"><canvas id="chart-trips-direction"></canvas></div></article>
+            <article class="panel"><div class="panel-header"><div><h2>Data Quality</h2><p>Missing fares and missing stop times.</p></div></div><div class="chart-box tall"><canvas id="chart-quality"></canvas></div></article>
+            <article class="panel"><div class="panel-header"><div><h2>Daily Travel Time</h2><p>Average completed commute minutes by day.</p></div></div><div class="chart-box tall"><canvas id="chart-travel-daily"></canvas></div></article>
+            <article class="panel"><div class="panel-header"><div><h2>Hourly Travel Time</h2><p>Average completed commute minutes by hour.</p></div></div><div class="chart-box tall"><canvas id="chart-travel-hourly"></canvas></div></article>
+          </div>
+          <article class="panel">
+            <div class="panel-header"><div><h2>Top Reported Routes</h2><p>Routes with the most reports or negative leg feedback.</p></div></div>
+            <div id="analytics-routes-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-bulkupload">
+          <article class="panel padded">
+            <div class="panel-title-block">
+              <h2>Bulk Route Upload & Update</h2>
+              <p>Upload a JSON file containing routes, stops, shapes, trips, and stop_times arrays.</p>
+            </div>
+            <div class="upload-zone" id="bulk-upload-zone">
+              <strong>Drop JSON file here or click to browse</strong>
+              <span>Supports GTFS-like JSON with routes, stops, shapes, trips, stop_times</span>
+              <input type="file" id="bulk-file-input" accept=".json" />
+            </div>
+            <div id="bulk-preview"></div>
+            <div id="bulk-result"></div>
+          </article>
+          <article class="panel padded">
+            <div class="panel-title-block">
+              <h2>Public Data Import</h2>
+              <p>Fetch a public JSON endpoint and preview it before inserting.</p>
+            </div>
+            <div class="field">
+              <label for="bulk-public-url">Public Data URL</label>
+              <input id="bulk-public-url" placeholder="https://api.example.com/routes.json" />
+            </div>
+            <button class="btn btn-primary" id="bulk-fetch-public">Fetch & Preview</button>
+            <div id="bulk-public-preview"></div>
+          </article>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Fare Modal -->
+  <div class="modal-overlay" id="fare-modal">
+    <div class="modal">
+      <h3>Edit Fare</h3>
+      <input type="hidden" id="fare-modal-pk" />
+      <div class="modal-context"><strong id="fare-modal-route-name"></strong></div>
+      <div class="field"><label for="m-fare-base">Base Fare (PHP)</label><input id="m-fare-base" type="number" step="0.01" min="0" /></div>
+      <div class="field"><label for="m-fare-perkm">Fare per KM (PHP)</label><input id="m-fare-perkm" type="number" step="0.01" min="0" /></div>
+      <div class="field"><label for="m-fare-minkm">Minimum KM</label><input id="m-fare-minkm" type="number" step="0.1" min="0" /></div>
+      <div class="fare-calc-preview" id="fare-calc-preview" style="display:none"><strong>Fare Preview:</strong> <span id="fare-preview-text"></span></div>
+      <div class="modal-actions"><button class="btn btn-subtle" id="fare-modal-cancel">Cancel</button><button class="btn btn-primary" id="fare-modal-save">Save Fare</button></div>
+    </div>
+  </div>
+
+  <!-- Route Edit Modal -->
+  <div class="modal-overlay" id="route-edit-modal">
+    <div class="modal">
+      <h3>Edit Route</h3>
+      <input type="hidden" id="re-modal-pk" />
+      <div class="field"><label for="re-route-id">Route ID</label><input id="re-route-id" readonly /></div>
+      <div class="field"><label for="re-short">Short Name</label><input id="re-short" /></div>
+      <div class="field"><label for="re-long">Long Name</label><input id="re-long" /></div>
+      <div class="field"><label for="re-desc">Description</label><input id="re-desc" /></div>
+      <div class="field"><label for="re-type">Route Type</label><select id="re-type"><option value="1">1 - Jeepney</option><option value="2">2 - E-Jeepney</option><option value="3">3 - Bus</option><option value="4">4 - UV Express</option><option value="5">5 - Train</option><option value="6">6 - Tricycle</option><option value="1500">1500 - Tricycle (legacy)</option></select></div>
+      <div class="field"><label for="re-color">Color (hex, no #)</label><input id="re-color" maxlength="6" /></div>
+      <div class="field"><label for="re-agency">Agency ID</label><input id="re-agency" /></div>
+      <div class="modal-actions"><button class="btn btn-subtle" id="re-modal-cancel">Cancel</button><button class="btn btn-primary" id="re-modal-save">Save</button></div>
+    </div>
+  </div>
+
+  <!-- User Modal -->
+  <div class="modal-overlay" id="user-modal">
+    <div class="modal">
+      <h3 id="user-modal-title">Invite User</h3>
+      <input type="hidden" id="user-modal-id" />
+      <div class="field"><label for="u-email">Email</label><input id="u-email" type="email" /></div>
+      <div class="field"><label for="u-name">Display Name / Username</label><input id="u-name" /></div>
+      <div class="field"><label for="u-role">Role</label><select id="u-role"><option value="user">User</option><option value="admin">Admin</option><option value="operator">Operator</option></select></div>
+      <div class="field" id="u-password-field"><label for="u-password">Temporary Password</label><input id="u-password" type="password" placeholder="Required for new users" /></div>
+      <div id="user-modal-error" class="notice error"></div>
+      <div class="modal-actions"><button class="btn btn-subtle" id="user-modal-cancel">Cancel</button><button class="btn btn-primary" id="user-modal-save">Save</button></div>
+    </div>
+  </div>
+
+  <!-- Report Detail Modal -->
+  <div class="modal-overlay" id="report-modal">
+    <div class="modal" style="max-width:640px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
+          <span id="rm-priority"></span>
+          <span id="rm-status"></span>
+          <span id="rm-source"></span>
+        </div>
+        <button class="btn btn-subtle" id="report-modal-close" style="flex-shrink:0;padding:5px 10px;font-size:14px">✕</button>
+      </div>
+      <h3 id="rm-title" style="font-size:16px;margin-bottom:14px;line-height:1.4"></h3>
+      <div class="report-info-grid">
+        <div class="report-info-item" id="rm-route-row"><span>Route</span><strong id="rm-route" class="mono"></strong></div>
+        <div class="report-info-item"><span>User</span><strong id="rm-user" class="mono" style="font-size:11px;word-break:break-all;font-weight:500"></strong></div>
+        <div class="report-info-item"><span>Reported</span><strong id="rm-date" style="font-size:12px"></strong></div>
+      </div>
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Description</div>
+        <div id="rm-description" style="font-size:13px;line-height:1.65;padding:13px;background:var(--bg);border-radius:8px;white-space:pre-wrap;min-height:48px"></div>
+      </div>
+      <div class="field">
+        <label for="rm-notes">Admin Notes <span style="color:var(--muted);font-weight:400;font-size:11px">— private, saved in your browser</span></label>
+        <textarea id="rm-notes" rows="3" placeholder="Add internal notes, follow-up actions, or findings..." style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical;font:inherit;font-size:13px"></textarea>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap">
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-subtle" id="rm-find-route" style="display:none">Find Route</button>
+          <button class="btn btn-subtle" id="rm-save-notes">Save Notes</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="action-btn" id="rm-btn-open">Reopen</button>
+          <button class="action-btn" style="color:var(--orange);border-color:#f3d4aa;background:var(--orange-soft)" id="rm-btn-reviewing">Reviewing</button>
+          <button class="action-btn success" id="rm-btn-resolve">Resolve</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Modal -->
+  <div class="modal-overlay" id="notif-modal">
+    <div class="modal">
+      <h3>Send Push Notification</h3>
+      <div class="field">
+        <label for="notif-title">Title</label>
+        <input id="notif-title" placeholder="e.g. Route Update" />
+      </div>
+      <div class="field">
+        <label for="notif-body">Message</label>
+        <textarea id="notif-body" rows="3" placeholder="Notification message body..." style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical"></textarea>
+      </div>
+      <div class="field">
+        <label for="notif-target">Target</label>
+        <select id="notif-target">
+          <option value="all">All Users</option>
+          <option value="user">Specific User</option>
+        </select>
+      </div>
+      <div class="field" id="notif-userid-field" style="display:none">
+        <label for="notif-userid">User ID</label>
+        <input id="notif-userid" placeholder="UUID of the target user" />
+      </div>
+      <div class="notice warn small" id="notif-token-count" style="display:none"></div>
+      <div id="notif-modal-error" class="notice error"></div>
+      <div class="modal-actions">
+        <button class="btn btn-subtle" id="notif-modal-cancel">Cancel</button>
+        <button class="btn btn-primary" id="notif-modal-send">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px;margin-right:4px"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+          Send Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
