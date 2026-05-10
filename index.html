@@ -25,18 +25,18 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --primary: #3B82F6;
-      --primary-dark: #1D6FD8;
-      --primary-light: rgba(59,130,246,0.16);
-      --green: #22C55E;
-      --text-primary: #F9FAFB;
-      --text-secondary: #9CA3AF;
-      --text-tertiary: #6B7280;
-      --border: #374151;
-      --surface: #1F2937;
-      --bg: #111827;
-      --dark: #0A0F1A;
-      --dark-card: #1F2937;
+      --primary: #1D6FD8;
+      --primary-dark: #1558AB;
+      --primary-light: #EBF2FC;
+      --green: #0B8043;
+      --text-primary: #1A1A1A;
+      --text-secondary: #6B7280;
+      --text-tertiary: #9CA3AF;
+      --border: #E5E7EB;
+      --surface: #F9FAFB;
+      --bg: #FFFFFF;
+      --dark: #07111F;
+      --dark-card: #0E1B2D;
       --line-blue: #7DD3FC;
     }
 
@@ -58,7 +58,7 @@
       align-items: center;
       padding: 0 clamp(16px, 4vw, 48px);
       height: 64px;
-      background: rgba(17,24,39,0.92);
+      background: rgba(255,255,255,0.85);
       -webkit-backdrop-filter: blur(16px);
       backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
@@ -72,7 +72,7 @@
     }
     .nav-logo {
       width: 34px; height: 34px;
-      background: var(--surface);
+      background: #fff;
       border-radius: 10px;
       display: flex; align-items: center; justify-content: center;
       overflow: hidden;
@@ -213,7 +213,7 @@
       padding: 9px 12px;
       border: 1px solid var(--border);
       border-radius: 12px;
-      background: rgba(31,41,55,0.9);
+      background: rgba(255,255,255,0.78);
       color: var(--text-secondary);
       font-size: 13px;
       font-weight: 700;
@@ -243,9 +243,9 @@
       padding: 14px;
       overflow: hidden;
       border-radius: 16px;
-      background: #fff;
+      background: var(--surface);
       border: 1px solid var(--border);
-      box-shadow: 0 12px 32px rgba(29,111,216,0.08);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
     }
 
     .intel-card::after {
@@ -348,7 +348,7 @@
 
     .phone-screen {
       width: 100%; height: 100%;
-      background: var(--bg);
+      background: #fff;
       border-radius: 26px;
       overflow: hidden;
       display: flex;
@@ -376,8 +376,8 @@
     .phone-body { flex: 1; padding: 16px; overflow: hidden; }
 
     .phone-search {
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: #F9FAFB;
+      border: 1px solid #E5E7EB;
       border-radius: 10px;
       padding: 10px 14px;
       display: flex; align-items: center; gap: 8px;
@@ -393,7 +393,7 @@
       background:
         linear-gradient(90deg, transparent 0 38px, rgba(29,111,216,0.08) 39px 40px),
         linear-gradient(0deg, transparent 0 34px, rgba(29,111,216,0.07) 35px 36px),
-        var(--primary-light);
+        #EBF2FC;
       margin-bottom: 14px;
       overflow: hidden;
     }
@@ -461,7 +461,7 @@
 
     .phone-route-card {
       background: #fff;
-      border: 1px solid var(--border);
+      border: 1px solid #E5E7EB;
       border-radius: 10px;
       padding: 12px 14px;
       margin-bottom: 10px;
@@ -475,7 +475,7 @@
     }
 
     .prc-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
-    .prc-name { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+    .prc-name { font-size: 12px; font-weight: 700; color: #1A1A1A; }
     .prc-time { font-size: 11px; color: var(--primary); font-weight: 600; }
     .prc-bottom { display: flex; gap: 6px; }
     .prc-tag {
@@ -656,17 +656,15 @@
     }
 
     .play-button {
-      width: 78px;
-      height: 78px;
-      border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(255,255,255,0.96);
-      color: var(--primary);
-      font-size: 28px;
-      box-shadow: 0 18px 40px rgba(0,0,0,0.24);
       transition: transform 0.2s;
+      filter: drop-shadow(0 8px 24px rgba(0,0,0,0.35));
+    }
+    .play-button img {
+      width: 72px;
+      height: auto;
     }
 
     .video-link:hover .play-button {
@@ -1025,6 +1023,64 @@
       .footer-grid { grid-template-columns: 1fr; }
     }
 
+    /* ── Dark mode ── */
+    html[data-theme="dark"] {
+      --primary: #3B82F6;
+      --primary-dark: #1D6FD8;
+      --primary-light: rgba(59,130,246,0.16);
+      --green: #22C55E;
+      --text-primary: #F9FAFB;
+      --text-secondary: #9CA3AF;
+      --text-tertiary: #6B7280;
+      --border: #374151;
+      --surface: #1F2937;
+      --bg: #111827;
+    }
+    html[data-theme="dark"] nav {
+      background: rgba(17,24,39,0.92);
+    }
+    html[data-theme="dark"] .hero-metrics a {
+      background: rgba(31,41,55,0.9);
+    }
+    html[data-theme="dark"] .intel-card {
+      box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+    }
+    html[data-theme="dark"] .vehicle-card img {
+      background: #CBD5E1;
+    }
+    html[data-theme="dark"] .footer-social a {
+      background: #CBD5E1;
+    }
+    html[data-theme="dark"] .demo-point {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    html[data-theme="dark"] .cta-section {
+      background: linear-gradient(135deg, #1a2f50 0%, #0f1c30 100%);
+    }
+
+    /* ── Theme toggle ── */
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+      line-height: 1;
+    }
+    .theme-toggle:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .theme-toggle svg { width: 13px; height: 13px; flex-shrink: 0; }
+
     /* ── Hamburger toggle ── */
     .nav-toggle {
       display: none;
@@ -1118,7 +1174,7 @@
     <a href="#system">Flow</a>
     <a href="#demo">Demo</a>
     <a href="#vehicles">Vehicles</a>
-    <a href="https://mail.google.com/mail/?view=cm&to=support.para@gmail.com" target="_blank" rel="noopener">Contact</a>
+    <a href="#footer">Contact</a>
     <a href="#download" class="nav-cta">Download</a>
   </div>
   <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false">
@@ -1132,21 +1188,22 @@
     <div>
       <div class="hero-badge">
         <div class="hero-badge-dot"></div>
-        Metro Manila PUV route planning
+          Metro-Manila Commuting Guide 
       </div>
       <h1>Navigate public transit <span>with confidence.</span></h1>
       <p class="hero-sub">
-        Para helps commuters compare jeepney, bus, train, and tricycle route options for Metro Manila.
+        Para helps commuters plan and navigate through the complex transport system of Metro Manila. 
+        Compare between different route selections — Fastest, Cheapest, and Fewer Transfers.
         Estimate fares, review transfers, save frequent trips, and start guided commute mode for free.
       </p>
       <div class="hero-actions">
-        <a href="#download" class="btn-primary">Get Para Free</a>
+        <a href="#download" class="btn-primary">Try Para</a>
         <a href="#features" class="btn-outline">Learn More</a>
       </div>
       <div class="hero-metrics" aria-label="Para route highlights">
-        <a href="#features"><img src="assets/Gif/map-location.gif" width="16" height="16" alt="" /> Fastest route</a>
-        <a href="#features"><img src="assets/Gif/peso.gif" width="16" height="16" alt="" /> Cheapest fare</a>
-        <a href="#system"><img src="assets/Gif/rotate.gif" width="16" height="16" alt="" /> Fewest transfers</a>
+        <a href="#features"> Fastest route</a>
+        <a href="#features"> Cheapest fare</a>
+        <a href="#system"> Fewest transfers</a>
       </div>
       <div class="route-intel" aria-label="Sample Para route comparison">
         <div class="intel-card">
@@ -1221,7 +1278,7 @@
 <!-- Features -->
 <section class="features" id="features">
   <div class="features-header">
-    <h2>Everything you need to commute</h2>
+    <h2>Everything you need to make your commute more convenient</h2>
     <p>Para combines route planning, fare estimation, saved trips, and guided commute support in one free app.</p>
   </div>
   <div class="features-grid">
@@ -1230,14 +1287,14 @@
         <img src="assets/Gif/map-location.gif" alt="" loading="lazy" />
       </div>
       <h3>Smart Route Planning</h3>
-      <p>Enter your origin and destination — Para finds the fastest, cheapest, and fewest-transfer routes using the RAPTOR algorithm.</p>
+      <p>Enter your origin and destination — Para finds the fastest, cheapest, and fewest-transfer routes using a smart algorithm.</p>
     </div>
     <div class="feature-card">
       <div class="feature-icon fi-green">
         <img src="assets/Gif/peso.gif" alt="" loading="lazy" />
       </div>
       <h3>Fare Estimation</h3>
-      <p>Estimate fares for each leg of your journey. Supports student, senior, and PWD discounts automatically.</p>
+      <p>Estimate fares for each leg of your journey. Apply student, senior, and PWD discounts automatically.</p>
     </div>
     <div class="feature-card">
       <div class="feature-icon fi-amber">
@@ -1251,7 +1308,7 @@
         <img src="assets/Gif/location.gif" alt="" loading="lazy" />
       </div>
       <h3>Live Location Sharing</h3>
-      <p>Share your real-time location with family or friends while commuting. They can track you via a web link.</p>
+      <p>Share your real-time location with family or friends while commuting. So your loved ones can track hassle-free.</p>
     </div>
     <div class="feature-card">
       <div class="feature-icon fi-rose">
@@ -1265,7 +1322,7 @@
         <img src="assets/Gif/rotate.gif" alt="" loading="lazy" />
       </div>
       <h3>Route Data Updates</h3>
-      <p>Route information can refresh when new data is published through the backend.</p>
+      <p>Route information can refresh when new data is published.</p>
     </div>
   </div>
 </section>
@@ -1274,9 +1331,9 @@
 <section class="system-section" id="system">
   <div class="system-wrap">
     <div class="system-copy">
-      <h2>A commute flow built around real PUV decisions.</h2>
+      <h2>A commute flow built for easy navigation.</h2>
       <p>
-        Para keeps the thesis scope focused: search for a trip, compare route choices, understand fare and transfer tradeoffs,
+        Search for a trip, compare route choices, understand fare and transfer tradeoffs,
         then follow the commute one leg at a time.
       </p>
     </div>
@@ -1299,7 +1356,7 @@
       <div class="system-card">
         <span>04</span>
         <h3>Save</h3>
-        <p>Keep frequent places, saved routes, and commute history for easier repeat trips.</p>
+        <p>Keep frequent location, saved routes, and commute history for easier repeat trips.</p>
       </div>
     </div>
   </div>
@@ -1331,7 +1388,7 @@
         id="video-play"
         aria-label="Play Para app demonstration video">
         <img src="https://img.youtube.com/vi/K_zqIc7JOJY/maxresdefault.jpg" alt="Para app video demonstration preview" />
-        <span class="video-overlay"><span class="play-button">▶</span></span>
+        <span class="video-overlay"><span class="play-button"><img src="assets/youtube.png" alt="Play on YouTube" /></span></span>
       </button>
     </div>
   </div>
@@ -1341,7 +1398,7 @@
 <section class="vehicles" id="vehicles">
   <div class="vehicles-header">
     <h2>All PUVs, one app</h2>
-    <p>Para covers every public vehicle type in the Philippine transit system.</p>
+    <p>Para covers these public utility vehicle type, available in Metro-Manila. </p>
   </div>
   <div class="vehicle-grid">
     <div class="vehicle-card">
@@ -1367,7 +1424,7 @@
     <div class="vehicle-card">
       <img src="assets/tricycle.png" alt="" />
       <h3>Tricycle</h3>
-      <p>Local LGU-regulated routes</p>
+      <p>LGU-regulated routes</p>
     </div>
   </div>
 </section>
@@ -1375,7 +1432,7 @@
 <!-- CTA -->
 <section class="cta-section" id="download">
   <h2>Ready to commute smarter?</h2>
-  <p>Para is designed as a free commute-planning app for Metro Manila PUV riders.</p>
+  <p>Para is designed as a free commute-planning app for Metro Manila commuters.</p>
   <div class="cta-actions">
     <a href="#download" class="cta-btn">Download App</a>
     <a href="#demo" class="cta-btn-outline">Watch the Demo</a>
@@ -1383,14 +1440,14 @@
 </section>
 
 <!-- Footer -->
-<footer>
+<footer id="footer">
   <div class="footer-grid">
     <div>
       <a href="/" class="footer-brand-name">
         <img src="assets/logo.png" alt="" />
         Para
       </a>
-      <p class="footer-tagline">Free PUV route planning for Metro Manila commuters.</p>
+      <p class="footer-tagline">PUV route navigation tool for Metro-Manila commuters.</p>
       <div class="footer-social">
         <a href="https://mail.google.com/mail/?view=cm&to=support.para@gmail.com" target="_blank" rel="noopener" aria-label="Email Para on Gmail">
           <img src="assets/mail.png" alt="Email" />
@@ -1415,6 +1472,11 @@
   <div class="footer-bottom">
     <p>© 2026 Para. Built for Filipino commuters.</p>
     <p><a href="/privacy">Privacy Policy</a> &nbsp;·&nbsp; <a href="/terms">Terms of Service</a></p>
+    <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+      <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <span id="theme-label">Light</span>
+    </button>
   </div>
 </footer>
 
@@ -1465,7 +1527,27 @@
   }, { threshold: 0.16 });
 
   document.querySelectorAll('.reveal').forEach((item) => observer.observe(item));
+
+  // Theme toggle
+  const themeToggle = document.getElementById('theme-toggle');
+  const themeIconSun = document.getElementById('theme-icon-sun');
+  const themeIconMoon = document.getElementById('theme-icon-moon');
+  const themeLabel = document.getElementById('theme-label');
+
+  const applyTheme = (dark) => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    themeIconSun.style.display = dark ? 'none' : '';
+    themeIconMoon.style.display = dark ? '' : 'none';
+    themeLabel.textContent = dark ? 'Dark' : 'Light';
+  };
+
+  applyTheme(localStorage.getItem('para-theme') === 'dark');
+
+  themeToggle.addEventListener('click', () => {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    applyTheme(!isDark);
+    localStorage.setItem('para-theme', isDark ? 'light' : 'dark');
+  });
 </script>
 </body>
 </html>
-    

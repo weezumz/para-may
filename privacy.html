@@ -160,6 +160,52 @@
     footer p { font-size: 13px; color: var(--text-tertiary); }
     footer a { color: var(--primary); text-decoration: none; }
     .text-link { color: var(--primary); font-weight: 600; text-decoration: none; }
+
+    /* ── Dark mode ── */
+    html[data-theme="dark"] {
+      --primary: #3B82F6;
+      --primary-dark: #1D6FD8;
+      --primary-light: rgba(59,130,246,0.16);
+      --text-primary: #F9FAFB;
+      --text-secondary: #9CA3AF;
+      --text-tertiary: #6B7280;
+      --border: #374151;
+      --surface: #1F2937;
+      --bg: #111827;
+    }
+    html[data-theme="dark"] nav {
+      background: rgba(17,24,39,0.92);
+    }
+    html[data-theme="dark"] .page-header-card {
+      background: #1a2f50;
+      border-color: #1e3a60;
+    }
+
+    /* ── Theme toggle ── */
+    .footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+      line-height: 1;
+    }
+    .theme-toggle:hover { border-color: var(--primary); color: var(--primary); }
+    .theme-toggle svg { width: 13px; height: 13px; flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -270,8 +316,36 @@
 </main>
 
 <footer>
-  <p>© 2026 Para. <a href="/">Back to home</a> · <a href="/terms">Terms of Service</a></p>
+  <div class="footer-row">
+    <p>© 2026 Para. <a href="/">Back to home</a> · <a href="/terms">Terms of Service</a></p>
+    <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+      <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <span id="theme-label">Light</span>
+    </button>
+  </div>
 </footer>
 
+<script>
+  const themeToggle = document.getElementById('theme-toggle');
+  const themeIconSun = document.getElementById('theme-icon-sun');
+  const themeIconMoon = document.getElementById('theme-icon-moon');
+  const themeLabel = document.getElementById('theme-label');
+
+  const applyTheme = (dark) => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    themeIconSun.style.display = dark ? 'none' : '';
+    themeIconMoon.style.display = dark ? '' : 'none';
+    themeLabel.textContent = dark ? 'Dark' : 'Light';
+  };
+
+  applyTheme(localStorage.getItem('para-theme') === 'dark');
+
+  themeToggle.addEventListener('click', () => {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    applyTheme(!isDark);
+    localStorage.setItem('para-theme', isDark ? 'light' : 'dark');
+  });
+</script>
 </body>
 </html>
