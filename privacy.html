@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Para</title>
+  <meta name="description" content="Para privacy policy — how we handle your location and account data." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary: #1D6FD8;
+      --primary-dark: #1558AB;
+      --primary-light: #EBF2FC;
+      --text-primary: #1A1A1A;
+      --text-secondary: #6B7280;
+      --text-tertiary: #9CA3AF;
+      --border: #E5E7EB;
+      --surface: #F9FAFB;
+      --bg: #FFFFFF;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      line-height: 1.6;
+    }
+
+    nav {
+      position: fixed; top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      padding: 0 clamp(16px, 4vw, 48px);
+      height: 64px;
+      background: rgba(255,255,255,0.9);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-brand {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none; color: inherit;
+    }
+    .nav-logo {
+      width: 34px; height: 34px; background: #fff;
+      border-radius: 10px; display: flex; align-items: center;
+      justify-content: center; overflow: hidden;
+      box-shadow: 0 2px 10px rgba(29,111,216,0.12);
+    }
+    .nav-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .nav-name { font-weight: 700; font-size: 18px; }
+
+    .nav-back {
+      margin-left: auto; font-size: 14px; font-weight: 600;
+      color: var(--primary); text-decoration: none;
+    }
+    .nav-back:hover { color: var(--primary-dark); }
+
+    .page {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 104px clamp(20px, 5vw, 48px) 80px;
+    }
+
+    .page-header-card {
+      background: #F0F4FF;
+      border: 1px solid #DCE4F5;
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .card-title img { width: 22px; height: 22px; object-fit: contain; }
+
+    .card-date { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+
+    .card-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+
+    .policy-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+
+    .policy-card h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+    }
+
+    .policy-card p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      margin-bottom: 10px;
+    }
+
+    .policy-card p:last-child { margin-bottom: 0; }
+
+    .policy-card ul {
+      list-style: none;
+      display: grid;
+      gap: 6px;
+      margin: 10px 0;
+      padding-left: 8px;
+    }
+
+    .policy-card ul li {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      padding-left: 18px;
+      position: relative;
+    }
+
+    .policy-card ul li::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 8px;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    .card-footer {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-style: italic;
+      line-height: 1.6;
+      margin-top: 10px;
+      margin-bottom: 0 !important;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px clamp(20px, 5vw, 48px);
+      text-align: center;
+    }
+    footer p { font-size: 13px; color: var(--text-tertiary); }
+    footer a { color: var(--primary); text-decoration: none; }
+    .text-link { color: var(--primary); font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-brand">
+    <div class="nav-logo"><img src="assets/logo.png" alt="" /></div>
+    <span class="nav-name">Para</span>
+  </a>
+  <a href="/" class="nav-back">Back to home</a>
+</nav>
+
+<main class="page">
+
+  <div class="page-header-card">
+    <div class="card-title">
+      <img src="assets/logo.png" alt="" />
+      Privacy Policy
+    </div>
+    <p class="card-date">Effective: April 2026</p>
+    <p class="card-desc">Your privacy is important to us. This policy explains what data Para collects, how we use it, and your rights under Philippine law.</p>
+  </div>
+
+  <div class="policy-card">
+    <h2>1. Information We Collect</h2>
+    <p>Para collects minimal information to provide its services:</p>
+    <ul>
+      <li>Device location (only when you grant permission)</li>
+      <li>Account information (email, display name) if you create an account</li>
+      <li>Saved routes and commute preferences stored locally on your device</li>
+      <li>Anonymous usage data to improve the app (no personally identifiable information)</li>
+    </ul>
+  </div>
+
+  <div class="policy-card">
+    <h2>2. Live Location Sharing</h2>
+    <p>When you use the Live Location Sharing feature:</p>
+    <ul>
+      <li>Your GPS coordinates are transmitted to our servers in real time</li>
+      <li>Location data is linked to a temporary, randomly generated session ID</li>
+      <li>Sessions automatically expire after 2 hours</li>
+      <li>Location data is deleted from our servers when the session ends</li>
+      <li>We do not track or store historical location trails</li>
+    </ul>
+  </div>
+
+  <div class="policy-card">
+    <h2>3. How We Use Your Information</h2>
+    <p>We use the information we collect to:</p>
+    <ul>
+      <li>Provide route suggestions based on your current location</li>
+      <li>Enable the Live Location Sharing feature</li>
+      <li>Authenticate your account and personalise your experience</li>
+      <li>Improve the accuracy and performance of the app</li>
+    </ul>
+    <p class="card-footer">We do not sell, trade, or rent your personal information to third parties.</p>
+  </div>
+
+  <div class="policy-card">
+    <h2>4. Data Sharing</h2>
+    <p>We only share data with third parties in the following circumstances:</p>
+    <ul>
+      <li>With mapping service providers (Mapbox) to render the in-app map — governed by their privacy policy</li>
+      <li>When required by law or to protect our legal rights</li>
+      <li>With your explicit consent</li>
+    </ul>
+    <p class="card-footer">Transit data (routes, stops, schedules) is sourced from publicly available GTFS feeds.</p>
+  </div>
+
+  <div class="policy-card">
+    <h2>5. Your Rights Under the Data Privacy Act of 2012</h2>
+    <p>As a user in the Philippines, you have the right to:</p>
+    <ul>
+      <li>Be informed about how your data is collected and used</li>
+      <li>Access the personal data we hold about you</li>
+      <li>Correct inaccurate data</li>
+      <li>Request deletion of your personal data</li>
+      <li>Object to the processing of your data</li>
+    </ul>
+    <p class="card-footer">To exercise these rights, contact us at support.para@gmail.com.</p>
+  </div>
+
+  <div class="policy-card">
+    <h2>6. Data Retention</h2>
+    <p>We retain your data only for as long as necessary:</p>
+    <ul>
+      <li>Account data: retained until you delete your account</li>
+      <li>Location sharing sessions: deleted immediately after the session ends</li>
+      <li>Locally stored data (saved routes, preferences): remains on your device until you clear it or uninstall the app</li>
+    </ul>
+  </div>
+
+  <div class="policy-card">
+    <h2>7. Children's Privacy</h2>
+    <p>Para is not directed to children under 13 years of age. We do not knowingly collect personal information from children. If you believe we have inadvertently collected information from a child, please contact us at <a href="https://mail.google.com/mail/?view=cm&to=support.para@gmail.com" target="_blank" rel="noopener" class="text-link">support.para@gmail.com</a> and we will delete it promptly.</p>
+  </div>
+
+  <div class="policy-card">
+    <h2>8. Changes to This Policy</h2>
+    <p>We may update this Privacy Policy from time to time. We will notify you of significant changes through the app or via email. Your continued use of Para after changes are posted constitutes your acceptance of the updated policy.</p>
+  </div>
+
+  <div class="policy-card">
+    <h2>9. Contact Us</h2>
+    <p>If you have any questions, concerns, or requests regarding this Privacy Policy, please contact us at <a href="https://mail.google.com/mail/?view=cm&to=support.para@gmail.com" target="_blank" rel="noopener" class="text-link">support.para@gmail.com</a>.</p>
+  </div>
+
+</main>
+
+<footer>
+  <p>© 2026 Para. <a href="/">Back to home</a> · <a href="/terms">Terms of Service</a></p>
+</footer>
+
+</body>
+</html>
