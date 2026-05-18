@@ -23,8 +23,16 @@ final ValueNotifier<bool> commuteActiveNotifier = ValueNotifier(false);
 
 String get mapboxAccessToken => dotenv.env['MAPBOX_ACCESS_TOKEN']!;
 String get googleMapsApiKey => dotenv.env['GOOGLE_MAPS_API_KEY']!;
+String? get websiteBaseUrl => _optionalEnv('WEBSITE_BASE_URL');
+String? get passwordResetRedirectUrl =>
+    _optionalEnv('PASSWORD_RESET_REDIRECT_URL');
 
 SupabaseClient get supabase => Supabase.instance.client;
+
+String? _optionalEnv(String key) {
+  final value = dotenv.env[key]?.trim();
+  return value == null || value.isEmpty ? null : value;
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -94,6 +102,9 @@ Future<void> _initCoreServices() async {
     await Supabase.initialize(
       url: dotenv.env['SUPABASE_URL']!,
       anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
+      authOptions: const FlutterAuthClientOptions(
+        authFlowType: AuthFlowType.implicit,
+      ),
     );
   } catch (e) {
     debugPrint('Supabase init failed: $e');

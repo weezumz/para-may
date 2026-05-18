@@ -39,6 +39,8 @@ class Fare {
   static const double tricyclePerKm = 2.0;
   static const double tricycleMinKm = 2.0;
 
+  static const double uvExpressFlatFare = 100.0;
+
   /// Compute fare for a single transit leg.
   static double computeLegFare({
     required String routeId,
@@ -46,12 +48,25 @@ class Fare {
     String commuterType = 'regular',
     TransitType? transitType,
     int? routeType,
+    double? routeBaseFare,
+    double? routeFarePerKm,
+    double? routeMinKm,
   }) {
     double fare;
     final id = routeId.toUpperCase();
     final type = transitType ?? _typeFromRouteId(id);
 
-    if (type == TransitType.train) {
+    if (routeType == 4 || type == TransitType.uvExpress) {
+      // UV Express: flat rate. Use per-route base_fare if set, else default.
+      fare = routeBaseFare ?? uvExpressFlatFare;
+    } else if (routeBaseFare != null) {
+      // Per-route fare from Supabase routes table.
+      final perKm = routeFarePerKm ?? 0;
+      final minK = routeMinKm ?? 0;
+      fare = distanceKm <= minK
+          ? routeBaseFare
+          : routeBaseFare + ((distanceKm - minK) * perKm);
+    } else if (type == TransitType.train) {
       if (id.contains('LRT1') || id.contains('LRT-1')) {
         fare = lrt1BoardingFee + (distanceKm * lrt1PerKm);
       } else if (id.contains('MRT3') || id.contains('MRT-3')) {
@@ -131,6 +146,9 @@ class Fare {
   static TransitType _typeFromRouteId(String id) {
     if (id.startsWith('ROUTE_') || id.startsWith('ROUTE')) {
       return TransitType.train;
+    }
+    if (id.contains('UVE') || RegExp(r'(^|[^A-Z])UV([^A-Z]|$)').hasMatch(id)) {
+      return TransitType.uvExpress;
     }
     if (id.contains('PUB')) return TransitType.bus;
     if (id.startsWith('TODA_') || id.contains('TRIC')) {

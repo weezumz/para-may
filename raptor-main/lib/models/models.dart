@@ -17,7 +17,7 @@ class Stop {
   String toString() => 'Stop($id, $name)';
 }
 
-enum TransitType { train, jeepney, bus, tricycle }
+enum TransitType { train, jeepney, uvExpress, bus, tricycle }
 
 class PuvRoute {
   final String id;
@@ -25,12 +25,18 @@ class PuvRoute {
   final String? longName;
   final int?
   routeType; // 1=Jeepney, 2=E-Jeepney, 3=Bus, 4=UV Express, 5=Train, 6=Tricycle
+  final double? baseFare;
+  final double? farePerKm;
+  final double? minKm;
 
   PuvRoute({
     required this.id,
     this.shortName,
     this.longName,
     this.routeType,
+    this.baseFare,
+    this.farePerKm,
+    this.minKm,
   });
 
   TransitType get transitType {
@@ -43,7 +49,7 @@ class PuvRoute {
         case 3:
           return TransitType.bus;
         case 4:
-          return TransitType.bus;
+          return TransitType.uvExpress;
         case 5:
           return TransitType.train;
         case 6:
@@ -52,6 +58,10 @@ class PuvRoute {
     }
     final upper = id.toUpperCase();
     if (upper.startsWith('ROUTE')) return TransitType.train;
+    if (upper.contains('UVE') ||
+        RegExp(r'(^|[^A-Z])UV([^A-Z]|$)').hasMatch(upper)) {
+      return TransitType.uvExpress;
+    }
     if (upper.contains('PUJ')) return TransitType.jeepney;
     if (upper.contains('PUB')) return TransitType.bus;
     if (upper.startsWith('TODA_')) return TransitType.tricycle;
@@ -218,6 +228,8 @@ extension TransitTypeX on TransitType {
         return 'Train';
       case TransitType.jeepney:
         return 'Jeepney';
+      case TransitType.uvExpress:
+        return 'UV Express';
       case TransitType.bus:
         return 'Bus';
       case TransitType.tricycle:
@@ -231,10 +243,12 @@ extension TransitTypeX on TransitType {
         return Icons.train;
       case TransitType.jeepney:
         return Icons.airport_shuttle;
+      case TransitType.uvExpress:
+        return Icons.directions_car_filled;
       case TransitType.bus:
         return Icons.directions_bus;
       case TransitType.tricycle:
-        return Icons.directions_transit;
+        return Icons.two_wheeler;
     }
   }
 
@@ -244,6 +258,8 @@ extension TransitTypeX on TransitType {
         return 'assets/images/train.png';
       case TransitType.jeepney:
         return 'assets/images/jeepney.png';
+      case TransitType.uvExpress:
+        return 'assets/images/bus.png';
       case TransitType.bus:
         return 'assets/images/bus.png';
       case TransitType.tricycle:

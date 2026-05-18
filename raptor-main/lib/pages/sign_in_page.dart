@@ -77,12 +77,12 @@ class _SignInPageState extends State<SignInPage> {
           children: [
             const SizedBox(height: 16),
             const Text(
-              'Welcome back',
+              'Sync saved locations',
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
             const Text(
-              'Sign in to continue',
+              'Sign in only when you want your saved locations on another device.',
               style: TextStyle(fontSize: 14, color: ParaColors.textSecondary),
             ),
             const SizedBox(height: 32),
@@ -124,10 +124,17 @@ class _SignInPageState extends State<SignInPage> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const ForgotPasswordPage())),
-                style: TextButton.styleFrom(foregroundColor: ParaColors.primary),
-                child: const Text('Forgot password?', style: TextStyle(fontSize: 13)),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: ParaColors.primary,
+                ),
+                child: const Text(
+                  'Forgot password?',
+                  style: TextStyle(fontSize: 13),
+                ),
               ),
             ),
             const SizedBox(height: 16),

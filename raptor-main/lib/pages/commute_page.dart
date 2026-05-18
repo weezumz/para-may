@@ -4,8 +4,6 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'package:supabase_flutter/supabase_flutter.dart'
-    show RealtimeChannel, Supabase, PostgresChangeEvent;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart'
     as geo_loc
@@ -13,7 +11,8 @@ import 'package:geolocator/geolocator.dart'
 import 'package:geolocator/geolocator.dart' as geo show LocationSettings;
 import 'package:geolocator_android/geolocator_android.dart' as geo_android;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
-import 'package:raptor/main.dart' show mapboxAccessToken;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgresChangeEvent, RealtimeChannel, Supabase;
 import '../services/supabase_gtfs_service.dart';
 import '../models/models.dart';
 import '../engine/transit_data.dart';
@@ -26,19 +25,21 @@ import '../services/location_share_service.dart';
 import 'address_search_page.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/recents_service.dart';
-import '../main.dart' show searchRequestNotifier, commuteActiveNotifier;
+import '../main.dart'
+    show commuteActiveNotifier, mapboxAccessToken, searchRequestNotifier;
 import '../services/fare_config_service.dart';
 import '../services/commuter_prefs_service.dart';
 import '../services/journey_display_service.dart';
+import '../services/trip_result_filter_service.dart';
 import '../services/transit_engine_service.dart';
 import '../ui/guided_tour.dart';
 import '../ui/para_colors.dart';
 import '../services/notification_service.dart' as notif_svc;
 import '../services/commute_history_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'navigation_mode_page.dart';
 import '../services/routing_service.dart';
 import '../widgets/journey_summary.dart';
+import '../widgets/trip_result_controls.dart';
 
 class CommutePage extends StatefulWidget {
   const CommutePage({super.key});
@@ -56,7 +57,9 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
   String _loadingStatus = '';
   bool _isSearching = false;
   int _searchToken = 0;
+  List<Journey> _allResults = [];
   List<Journey> results = [];
+  Set<TripVehicle> _vehicleFilters = {};
   Map<int, Set<JourneyLabel>> _journeyLabels = {};
   TransitData? _routeData;
   bool _routesUpdatedBannerVisible = false;
@@ -90,6 +93,10 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
   final Set<String> _trafficDelayAlertKeys = {};
   DateTime? _commuteStartedAt;
   int? _commuteEstimatedMinutes;
+  static const double _walkingBoardingAlertMeters = 35;
+  static const double _transitAlightAlertMeters = 35;
+  static const double _walkingArrivalMeters = 30;
+  static const double _maxStopAlertAccuracyMeters = 35;
   final MapControllerHelper mapHelper = MapControllerHelper();
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
@@ -444,9 +451,8 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
 
     // --- Transit Search (three objective-specific passes) ---
     // Each search is tuned to genuinely optimise its stated goal.
-    // Results are merged in priority order: fastest → cheapest → conventional,
-    // deduplicating by route fingerprint so structurally identical journeys
-    // don't fill multiple slots.
+    // Candidate journeys are deduplicated by route fingerprint, then ordered by
+    // displayed ETA so the first card matches the shortest shown estimate.
     String fingerprint(Journey j) => j.legs
         .where((l) => !l.isWalking && l.routeId != null)
         .map((l) => l.routeId!)
@@ -493,20 +499,40 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     addObjectiveResult(cheapResults);
     addObjectiveResult(convResults);
 
+    found.sort((a, b) {
+      final aEta = _estimateJourneyMinutes(
+        _journeyLegEnricher.enrich(a, searchData),
+        searchData,
+      );
+      final bEta = _estimateJourneyMinutes(
+        _journeyLegEnricher.enrich(b, searchData),
+        searchData,
+      );
+      return aEta.compareTo(bEta);
+    });
+
     if (found.length > 3) {
       found = found.sublist(0, 3);
     }
 
+    final visibleFound = TripResultFilterService.visibleJourneys(
+      source: found,
+      routeData: searchData,
+      vehicleFilters: _vehicleFilters,
+    );
     final labels = labelJourneys(
-      found,
+      visibleFound,
       searchData,
       commuterType: _commuterType,
+      displayedEtaMinutes: const {},
     );
 
     if (!mounted || token != _searchToken) return;
-    final firstIsWalkOnly = found.isNotEmpty && _isJourneyWalkOnly(found.first);
+    final firstIsWalkOnly =
+        visibleFound.isNotEmpty && _isJourneyWalkOnly(visibleFound.first);
     setState(() {
-      results = found;
+      _allResults = found;
+      results = visibleFound;
       _journeyLabels = labels;
       _routeData = searchData;
       _selectedJourneyIndex = 0;
@@ -520,10 +546,10 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
       await SharedMapWidget.setTrafficVisible(_mapboxMap!, false);
     }
 
-    if (found.isNotEmpty && token == _searchToken) {
+    if (visibleFound.isNotEmpty && token == _searchToken) {
       unawaited(
         _drawJourneyAndHandleEta(
-          journey: found.first,
+          journey: visibleFound.first,
           routeData: searchData,
           index: 0,
           token: token,
@@ -554,12 +580,73 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     final etaMinutes = (durationSec / 60).ceil();
     setState(() {
       _mapboxEtaMinutes[index] = etaMinutes;
+      _journeyLabels = labelJourneys(
+        results,
+        routeData,
+        commuterType: _commuterType,
+        displayedEtaMinutes: _mapboxEtaMinutes,
+      );
     });
     _maybeShowTrafficDelayAlert(
       legs: enriched,
       routeData: routeData,
       liveEtaMinutes: etaMinutes,
     );
+  }
+
+  void _updateVehicleFilters(Set<TripVehicle> vehicles) {
+    final next = Set<TripVehicle>.of(vehicles);
+    if (_vehicleFilters.length == next.length &&
+        _vehicleFilters.containsAll(next)) {
+      return;
+    }
+
+    final routeData = _routeData ?? data;
+    final visible = routeData == null
+        ? <Journey>[]
+        : TripResultFilterService.visibleJourneys(
+            source: _allResults,
+            routeData: routeData,
+            vehicleFilters: next,
+          );
+    final labels = routeData == null
+        ? <int, Set<JourneyLabel>>{}
+        : labelJourneys(
+            visible,
+            routeData,
+            commuterType: _commuterType,
+            displayedEtaMinutes: const {},
+          );
+    final firstIsWalkOnly =
+        visible.isNotEmpty && _isJourneyWalkOnly(visible.first);
+
+    setState(() {
+      _vehicleFilters = next;
+      results = visible;
+      _journeyLabels = labels;
+      _selectedJourneyIndex = 0;
+      _mapboxEtaMinutes.clear();
+      _commuteLegs = [];
+      if (firstIsWalkOnly) _showTraffic = false;
+    });
+
+    if (visible.isEmpty) {
+      unawaited(mapHelper.clear());
+      return;
+    }
+
+    if (firstIsWalkOnly && _mapboxMap != null) {
+      unawaited(SharedMapWidget.setTrafficVisible(_mapboxMap!, false));
+    }
+    if (routeData != null) {
+      unawaited(
+        _drawJourneyAndHandleEta(
+          journey: visible.first,
+          routeData: routeData,
+          index: 0,
+        ),
+      );
+    }
   }
 
   double _estimateJourneyMinutes(List<Leg> legs, TransitData routeData) {
@@ -572,6 +659,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
         final transitType = routeData.routes[leg.routeId]?.transitType;
         final speed = switch (transitType) {
           TransitType.train => 667.0,
+          TransitType.uvExpress => 233.0,
           TransitType.bus => 200.0,
           TransitType.tricycle => 200.0,
           TransitType.jeepney || null => 167.0,
@@ -801,7 +889,12 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
                       _mapCircleButton(
                         icon: _isSharingLocation
                             ? Icons.location_on
-                            : Icons.share_location,
+                            : (_selectedJourneyIsWalkOnly
+                                  ? Icons.location_on
+                                  : Icons.share_location),
+                        tooltip: _selectedJourneyIsWalkOnly
+                            ? 'Share walking location'
+                            : 'Share live location',
                         onTap: _isSharingLocation
                             ? _showShareSheet
                             : _startSharing,
@@ -811,6 +904,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
                         const SizedBox(height: 8),
                         _mapCircleButton(
                           icon: Icons.traffic,
+                          tooltip: 'Toggle traffic',
                           onTap: _toggleTraffic,
                           active: _showTraffic,
                         ),
@@ -883,7 +977,14 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
                         const SizedBox(height: 8),
                         const Divider(height: 1),
                         const SizedBox(height: 8),
-                        if (results.isEmpty)
+                        if (_allResults.isNotEmpty) ...[
+                          TripResultControls(
+                            vehicleFilters: _vehicleFilters,
+                            onVehicleFiltersChanged: _updateVehicleFilters,
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        if (_allResults.isEmpty)
                           const Padding(
                             padding: EdgeInsets.only(top: 24),
                             child: Center(
@@ -894,6 +995,12 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
                                 ),
                               ),
                             ),
+                          )
+                        else if (results.isEmpty)
+                          NoMatchingRouteFilter(
+                            vehicleFilters: _vehicleFilters,
+                            onReset: () =>
+                                _updateVehicleFilters(const <TripVehicle>{}),
                           )
                         else
                           ...results.asMap().entries.map((entry) {
@@ -921,17 +1028,19 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
                                 onTap: () async {
                                   final disableTrafficForWalk =
                                       isWalkOnly && _showTraffic;
-                                  setState(
-                                    () {
-                                      _selectedJourneyIndex = index;
-                                      if (disableTrafficForWalk) {
-                                        _showTraffic = false;
-                                      }
-                                      // Clear old Mapbox ETA for this card
-                                      // so it shows the spinner until fresh data arrives
-                                      _mapboxEtaMinutes.remove(index);
-                                    },
-                                  );
+                                  setState(() {
+                                    _selectedJourneyIndex = index;
+                                    if (disableTrafficForWalk) {
+                                      _showTraffic = false;
+                                    }
+                                    _mapboxEtaMinutes.remove(index);
+                                    _journeyLabels = labelJourneys(
+                                      results,
+                                      routeData,
+                                      commuterType: _commuterType,
+                                      displayedEtaMinutes: _mapboxEtaMinutes,
+                                    );
+                                  });
                                   if (disableTrafficForWalk &&
                                       _mapboxMap != null) {
                                     await SharedMapWidget.setTrafficVisible(
@@ -1103,10 +1212,11 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
                                               const SizedBox(height: 12),
                                               const Divider(height: 1),
                                               const SizedBox(height: 12),
-                                              JourneyOverview(
+                                              JourneyStepList(
                                                 legs: _journeyLegEnricher
                                                     .enrich(journey, routeData),
                                                 routeData: routeData,
+                                                commuterType: _commuterType,
                                               ),
                                               const SizedBox(height: 12),
                                               SizedBox(
@@ -1221,10 +1331,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildAddressField({
-    String? text,
-    required String hint,
-  }) {
+  Widget _buildAddressField({String? text, required String hint}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -1247,23 +1354,33 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
 
   Widget _mapCircleButton({
     required IconData icon,
+    required String tooltip,
     required VoidCallback onTap,
     bool active = false,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: active ? ParaColors.green : Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
-        ),
-        child: Icon(
-          icon,
-          size: 20,
-          color: active ? Colors.white : ParaColors.textSecondary,
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: active ? ParaColors.green : Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: const [
+                BoxShadow(color: Colors.black12, blurRadius: 4),
+              ],
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: active ? Colors.white : ParaColors.textSecondary,
+            ),
+          ),
         ),
       ),
     );
@@ -1534,35 +1651,55 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
       _distanceToTarget.value = dist;
     }
 
-    // ── Auto-arrive: last leg, within 50 m of destination ───────────────────
+    // Auto-arrive only for final walking legs.
     final isLastLeg = _currentLegIndex >= _commuteLegs.length - 1;
-    if (isLastLeg && dist < 50 && !_nearingStop) {
-      _nearingStop = true; // prevent re-trigger
+    final isWalkOnlyJourney = _commuteLegs.every((leg) => leg.isWalking);
+    final canTrustStopAlert = pos.accuracy <= _maxStopAlertAccuracyMeters;
+
+    if (leg.isWalking &&
+        isLastLeg &&
+        dist < _walkingArrivalMeters &&
+        !_nearingStop) {
+      _nearingStop = true;
       _advanceLeg();
       return;
     }
 
+    if (isWalkOnlyJourney) {
+      _previousDistToTarget = dist;
+      return;
+    }
+
     if (leg.isWalking) {
-      // ── Walking leg: notify when near the boarding stop ──────────────────
-      if (dist < 100 && !_boardingAlertShown && !isLastLeg) {
+      // Walking-to-PUV: notify only when the boarding stop is very close.
+      final nextLeg = !isLastLeg ? _commuteLegs[_currentLegIndex + 1] : null;
+      if (nextLeg != null &&
+          !nextLeg.isWalking &&
+          canTrustStopAlert &&
+          dist < _walkingBoardingAlertMeters &&
+          !_boardingAlertShown) {
         _boardingAlertShown = true;
-        final nextLeg = _commuteLegs[_currentLegIndex + 1];
-        final routeName = !nextLeg.isWalking
-            ? (_visibleRouteData.routes[nextLeg.routeId]?.displayName ??
-                  'your vehicle')
-            : 'your vehicle';
+        final routeName =
+            _visibleRouteData.routes[nextLeg.routeId]?.displayName ??
+            'your vehicle';
         _showBoardingAlert(routeName);
       }
+      if (canTrustStopAlert && dist < _walkingArrivalMeters && !isLastLeg) {
+        _advanceLeg();
+        return;
+      }
     } else {
-      // ── Transit leg: 200m get-ready chip, 80m Para na!, pass detection ───
+      // Transit: trigger Para na only at close range with usable GPS accuracy.
       if (dist < 200 && !_approachWarningShown) {
         _approachWarningShown = true;
       }
-      if (dist < 80 && !_nearingStop) {
+      if (canTrustStopAlert &&
+          dist < _transitAlightAlertMeters &&
+          !_nearingStop) {
         _nearingStop = true;
-        _showApproachWarning(); // 'Para na!' snackbar + push notification
+        _showApproachWarning();
       }
-      // Detect passing: was within 80m (_nearingStop) and distance is now growing
+      // Detect passing after the close-range alert has already fired.
       if (_nearingStop &&
           _previousDistToTarget != null &&
           dist > _previousDistToTarget! + 5) {
@@ -1576,9 +1713,8 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
   void _showApproachWarning() {
     if (!mounted) return;
     final leg = _commuteLegs.isNotEmpty ? _commuteLegs[_currentLegIndex] : null;
-    final stopName = leg != null
-        ? (_stopName(leg.toStopId) ?? 'the next stop')
-        : 'the next stop';
+    if (leg == null || leg.isWalking) return;
+    final stopName = _stopName(leg.toStopId) ?? 'the next stop';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -1827,6 +1963,8 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
         switch (route?.transitType) {
           case TransitType.train:
             return 'Train';
+          case TransitType.uvExpress:
+            return 'UV Express';
           case TransitType.bus:
             return 'Bus';
           case TransitType.tricycle:
@@ -2105,6 +2243,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     final currentRoute = searchData.routes[currentRouteId];
     final currentType = currentRoute?.transitType;
     if (currentType == null) return [];
+    final currentBaseRouteId = searchData.baseRouteId(currentRouteId);
 
     final target = _latLonForStopInData(searchData, currentLeg.toStopId);
     final destLat = destination!.lat;
@@ -2115,7 +2254,9 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
 
     const maxBoardWalkM = 850.0;
     final maxTargetWalkM =
-        currentType == TransitType.jeepney || currentType == TransitType.bus
+        currentType == TransitType.jeepney ||
+            currentType == TransitType.uvExpress ||
+            currentType == TransitType.bus
         ? 1100.0
         : 900.0;
     const maxDestinationWalkM = 1300.0;
@@ -2123,7 +2264,8 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     final allowedTypes = _allowedSubstituteTypes(currentType);
 
     for (final route in searchData.routes.values) {
-      if (route.id == currentRouteId) continue;
+      final candidateBaseRouteId = searchData.baseRouteId(route.id);
+      if (candidateBaseRouteId == currentBaseRouteId) continue;
       if (!allowedTypes.contains(route.transitType)) continue;
       final vehicleTypePenalty = route.transitType == currentType ? 0.0 : 260.0;
 
@@ -2243,9 +2385,9 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
             journey: Journey(legs),
             score: score,
           );
-          final previous = bestByRoute[route.id];
+          final previous = bestByRoute[candidateBaseRouteId];
           if (previous == null || candidate.score < previous.score) {
-            bestByRoute[route.id] = candidate;
+            bestByRoute[candidateBaseRouteId] = candidate;
           }
         }
       }
@@ -2318,6 +2460,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
   Set<TransitType> _allowedSubstituteTypes(TransitType currentType) {
     return switch (currentType) {
       TransitType.jeepney => {TransitType.jeepney, TransitType.bus},
+      TransitType.uvExpress => {TransitType.uvExpress},
       TransitType.bus => {TransitType.bus, TransitType.jeepney},
       TransitType.train => {TransitType.train},
       TransitType.tricycle => {TransitType.tricycle},
@@ -2565,9 +2708,8 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     final startedAt = _commuteStartedAt ?? completedAt;
     final elapsedMinutes = completedAt.difference(startedAt).inMinutes;
     final durationMinutes = elapsedMinutes < 1 ? 1 : elapsedMinutes;
-    // Log commute history for signed-in users
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user != null && origin != null && destination != null) {
+    // Commute history is local, so guests can use it too.
+    if (origin != null && destination != null) {
       final entry = CommuteHistoryEntry(
         originName: origin!.name,
         destinationName: destination!.name,
@@ -3091,6 +3233,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
       _commuteActive = false;
       origin = null;
       destination = null;
+      _allResults = [];
       results = [];
       _routeData = null;
       _routesUpdatedBannerVisible = false;
@@ -3112,10 +3255,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     final from = _stopLatLon(leg.fromStopId);
     final to = _stopLatLon(leg.toStopId);
     if (from == null || to == null) return;
-    mapHelper.focusLeg(
-      Position(from.$2, from.$1),
-      Position(to.$2, to.$1),
-    );
+    mapHelper.focusLeg(Position(from.$2, from.$1), Position(to.$2, to.$1));
     // Re-colour legs: grey out done, dim upcoming, brighten current.
     // Subtract the offset so the index is relative to the drawn journey,
     // which starts at 0 whether it's the original or an alternative.
@@ -3142,6 +3282,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
       final transitType = route?.transitType;
       mode = switch (transitType) {
         TransitType.jeepney => 'jeepney',
+        TransitType.uvExpress => 'uv',
         TransitType.bus => 'bus',
         TransitType.train => 'train',
         TransitType.tricycle => 'tricycle',
@@ -3170,6 +3311,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
           final transitType = routeData.routes[l.routeId]?.transitType;
           final speed = switch (transitType) {
             TransitType.train => 667.0,
+            TransitType.uvExpress => 233.0,
             TransitType.bus => 200.0,
             TransitType.tricycle => 200.0,
             TransitType.jeepney || null => 167.0,
@@ -3204,9 +3346,7 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
       );
     }
 
-    return const geo.LocationSettings(
-      accuracy: geo_loc.LocationAccuracy.high,
-    );
+    return const geo.LocationSettings(accuracy: geo_loc.LocationAccuracy.high);
   }
 
   Future<void> _requestShareNotificationPermissionIfNeeded() async {
@@ -3255,19 +3395,16 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     _sharePositionStream =
         geo_loc.Geolocator.getPositionStream(
           locationSettings: _shareLocationSettings(),
-        ).listen(
-          (pos) {
-            if (pos.accuracy > 80) return;
-            unawaited(_pushSharedLocationOnce(position: pos));
-            if (mounted &&
-                _commuteActive &&
-                _shareArrivalExpiryUiTimer == null &&
-                pos.accuracy <= 50) {
-              _checkArrival(pos);
-            }
-          },
-          onError: (_) {},
-        );
+        ).listen((pos) {
+          if (pos.accuracy > 80) return;
+          unawaited(_pushSharedLocationOnce(position: pos));
+          if (mounted &&
+              _commuteActive &&
+              _shareArrivalExpiryUiTimer == null &&
+              pos.accuracy <= 50) {
+            _checkArrival(pos);
+          }
+        }, onError: (_) {});
   }
 
   void _scheduleShareExpiryAfterArrival() {
@@ -3290,6 +3427,8 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     try {
       _shareArrivalExpiryUiTimer?.cancel();
       _shareArrivalExpiryUiTimer = null;
+      final user = Supabase.instance.client.auth.currentUser;
+
       await _requestShareNotificationPermissionIfNeeded();
       final pos = await geo_loc.Geolocator.getCurrentPosition(
         locationSettings: const geo.LocationSettings(
@@ -3297,11 +3436,10 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
         ),
       );
 
-      final user = Supabase.instance.client.auth.currentUser;
       String shareLabel = 'Para Commuter';
       String? shareUsername;
+      final meta = user?.userMetadata;
       if (user != null) {
-        final meta = user.userMetadata;
         shareUsername = meta?['username'] as String?;
         shareLabel = shareUsername != null && shareUsername.isNotEmpty
             ? '@$shareUsername'
@@ -3336,9 +3474,9 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
       if (mounted) _showShareSheet();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not get location: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not get location: $e')));
       }
     }
   }
@@ -3362,8 +3500,10 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
   }
 
   void _showShareSheet() {
-    final link =
-        '${LocationShareService.shareBaseUrl}/track?id=${_locationShareService.shareId}';
+    final token = _locationShareService.shareToken;
+    final link = token == null
+        ? LocationShareService.shareBaseUrl
+        : '${LocationShareService.shareBaseUrl}/track?token=$token';
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -3540,6 +3680,13 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
     String vehicleLabel;
     Color vehicleBg;
     Color vehicleFg;
+    final legFare = leg.isWalking
+        ? 0.0
+        : JourneyDisplay.calcLegFare(
+            leg: leg,
+            routeData: routeData,
+            commuterType: _commuterType,
+          );
 
     if (leg.isWalking) {
       legIcon = const Icon(
@@ -3556,7 +3703,9 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
       final route = routeData.routes[leg.routeId];
       final type = route?.transitType;
       legTitle = route?.displayName ?? 'Transit';
-      legIcon = type != null
+      legIcon = type == TransitType.uvExpress
+          ? Icon(type!.icon, size: 22, color: ParaColors.uvText)
+          : type != null
           ? Image.asset(
               type.assetPath,
               width: 22,
@@ -3573,6 +3722,10 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
           vehicleLabel = 'Train';
           vehicleBg = ParaColors.trainBg;
           vehicleFg = ParaColors.trainText;
+        case TransitType.uvExpress:
+          vehicleLabel = 'UV';
+          vehicleBg = ParaColors.uvBg;
+          vehicleFg = ParaColors.uvText;
         case TransitType.bus:
           vehicleLabel = 'Bus';
           vehicleBg = ParaColors.busBg;
@@ -3737,6 +3890,8 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
                     switch (route?.transitType) {
                       case TransitType.train:
                         return 'Train';
+                      case TransitType.uvExpress:
+                        return 'UV Express';
                       case TransitType.bus:
                         return 'Bus';
                       case TransitType.tricycle:
@@ -3782,6 +3937,27 @@ class _CommutePageState extends State<CommutePage> with WidgetsBindingObserver {
                     ),
                   );
                 },
+              ),
+            ],
+            if (legFare > 0) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.receipt_outlined,
+                    size: 14,
+                    color: ParaColors.green,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Estimated fare: \u20B1${legFare.ceil()}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: ParaColors.green,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ],
             const SizedBox(height: 10),
@@ -3901,8 +4077,5 @@ class _SubstituteCandidate {
   final Journey journey;
   final double score;
 
-  const _SubstituteCandidate({
-    required this.journey,
-    required this.score,
-  });
+  const _SubstituteCandidate({required this.journey, required this.score});
 }

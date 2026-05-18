@@ -33,13 +33,21 @@ class _RoutesPageState extends State<RoutesPage> {
 
   // Filter
   String _activeFilter = 'All';
-  static const _filters = ['All', 'Jeepney', 'Bus', 'Train', 'Tricycle'];
+  static const _filters = [
+    'All',
+    'Jeepney',
+    'UV Express',
+    'Bus',
+    'Train',
+    'Tricycle',
+  ];
 
   static const int _maxFavorites = 25;
 
   // Nearby routes
   Position? _userPosition;
   List<(PuvRoute, double)> _nearbyRoutes = [];
+  bool _locationDenied = false;
 
   // Realtime subscription for live GTFS updates
   RealtimeChannel? _realtimeChannel;
@@ -85,13 +93,14 @@ class _RoutesPageState extends State<RoutesPage> {
     _gtfsRefreshDebounce?.cancel();
     _gtfsRefreshDebounce = Timer(const Duration(seconds: 2), () {
       if (!mounted) return;
-      SupabaseGtfsService().clearMemoryCache();
-      _loadData();
+      _loadData(forceRefresh: true);
     });
   }
 
-  Future<void> _loadData() async {
-    final gtfs = await SupabaseGtfsService().loadAll();
+  Future<void> _loadData({bool forceRefresh = false}) async {
+    final gtfs = await SupabaseGtfsService().loadAll(
+      forceRefresh: forceRefresh,
+    );
 
     final tripsByRoute = <String, List<Trip>>{};
     for (final trip in gtfs.trips) {
@@ -147,7 +156,11 @@ class _RoutesPageState extends State<RoutesPage> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.deniedForever) return;
+      if (permission == LocationPermission.deniedForever ||
+          permission == LocationPermission.denied) {
+        if (mounted) setState(() => _locationDenied = true);
+        return;
+      }
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.medium,
@@ -312,6 +325,8 @@ class _RoutesPageState extends State<RoutesPage> {
         return ParaColors.primaryLight;
       case TransitType.jeepney:
         return ParaColors.goldLight;
+      case TransitType.uvExpress:
+        return ParaColors.uvBg;
       case TransitType.bus:
         return ParaColors.redLight;
       case TransitType.tricycle:
@@ -325,6 +340,8 @@ class _RoutesPageState extends State<RoutesPage> {
         return ParaColors.primary;
       case TransitType.jeepney:
         return ParaColors.gold;
+      case TransitType.uvExpress:
+        return ParaColors.uvText;
       case TransitType.bus:
         return ParaColors.red;
       case TransitType.tricycle:
@@ -334,14 +351,43 @@ class _RoutesPageState extends State<RoutesPage> {
 
   Widget _vehicleIcon(TransitType type, double size) {
     if (type == TransitType.tricycle) {
-      return Image.asset(
-        type.assetPath,
+      final imgSize = size * 0.78;
+      return SizedBox(
         width: size,
         height: size,
-        fit: BoxFit.contain,
+        child: Center(
+          child: Image.asset(
+            type.assetPath,
+            width: imgSize,
+            height: imgSize,
+            fit: BoxFit.contain,
+          ),
+        ),
       );
     }
     return Icon(type.icon, size: size, color: _vehicleIconColor(type));
+  }
+
+  bool _isUvExpress(PuvRoute route) {
+    final label = [
+      route.vehicleLabel,
+      route.shortName,
+      route.longName,
+      route.id,
+    ].whereType<String>().join(' ').toUpperCase();
+
+    return route.routeType == 4 ||
+        label.contains('UV EXPRESS') ||
+        RegExp(r'(^|\s|-)UV(\s|-|$)').hasMatch(label);
+  }
+
+  bool _matchesFilter(PuvRoute route, String filter) {
+    if (filter == 'All') return true;
+    if (filter == 'UV Express') return _isUvExpress(route);
+    if (filter == 'Bus') {
+      return route.transitType == TransitType.bus && !_isUvExpress(route);
+    }
+    return route.transitType.label == filter;
   }
 
   // ---------------------------------------------------------------------------
@@ -393,13 +439,17 @@ class _RoutesPageState extends State<RoutesPage> {
                           SliverToBoxAdapter(
                             child: _buildFavorites(filteredFavs),
                           ),
-                          if (_nearbyRoutes.isNotEmpty &&
-                              _activeFilter == 'All')
+                          if (_activeFilter == 'All')
                             SliverToBoxAdapter(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: _buildNearbySection(),
-                              ),
+                              child: _nearbyRoutes.isNotEmpty
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: _buildNearbySection(),
+                                    )
+                                  : _locationDenied
+                                  ? _buildLocationDeniedPlaceholder()
+                                  : const SizedBox.shrink(),
                             ),
                           SliverToBoxAdapter(
                             child: Padding(
@@ -432,7 +482,7 @@ class _RoutesPageState extends State<RoutesPage> {
                             ),
                           ),
                           SliverList.separated(
-                            itemCount: filteredAll.length.clamp(0, 50),
+                            itemCount: filteredAll.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 8),
                             itemBuilder: (context, index) {
@@ -468,6 +518,10 @@ class _RoutesPageState extends State<RoutesPage> {
               bg = isActive ? ParaColors.goldLight : Colors.white;
               fg = ParaColors.goldDark;
               borderColor = ParaColors.gold;
+            } else if (f == 'UV Express') {
+              bg = isActive ? ParaColors.uvBg : Colors.white;
+              fg = ParaColors.uvText;
+              borderColor = ParaColors.uvText;
             } else if (f == 'Bus') {
               bg = isActive ? ParaColors.redLight : Colors.white;
               fg = const Color(0xFF791F1F);
@@ -602,16 +656,12 @@ class _RoutesPageState extends State<RoutesPage> {
 
   List<PuvRoute> _filteredFavorites() {
     if (_activeFilter == 'All') return _favorites;
-    return _favorites
-        .where((r) => r.transitType.label == _activeFilter)
-        .toList();
+    return _favorites.where((r) => _matchesFilter(r, _activeFilter)).toList();
   }
 
   List<PuvRoute> _filteredAllRoutes() {
     if (_activeFilter == 'All') return _allRoutes;
-    return _allRoutes
-        .where((r) => r.transitType.label == _activeFilter)
-        .toList();
+    return _allRoutes.where((r) => _matchesFilter(r, _activeFilter)).toList();
   }
 
   Widget _buildFavorites(List<PuvRoute> filtered) {
@@ -716,6 +766,24 @@ class _RoutesPageState extends State<RoutesPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildLocationDeniedPlaceholder() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Row(
+        children: const [
+          Icon(Icons.location_off, size: 18, color: ParaColors.textTertiary),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Enable location to see nearby routes',
+              style: TextStyle(fontSize: 14, color: ParaColors.textTertiary),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -33,6 +33,8 @@ class ParaColors {
   static const Color cheapestText = Color(0xFF0C447C);
   static const Color conventionalBg = Color(0xFFFFF3D0);
   static const Color conventionalText = Color(0xFF5C3D00);
+  static const Color uvBg = Color(0xFFEDE9FE);
+  static const Color uvText = Color(0xFF5B21B6);
 
   // Vehicle Chips
   static const Color jeepneyBg = Color(0xFFE8B100);

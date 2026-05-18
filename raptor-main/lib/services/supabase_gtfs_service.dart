@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/models.dart';
@@ -129,7 +130,17 @@ class SupabaseGtfsService {
       }
     }
 
-    // 3. No disk cache (first launch) — fetch from Supabase with progress
+    try {
+      onProgress?.call('Loading starter routes...');
+      _cache = await _readSeedFromAssets();
+      _saveToDisk(_cache!);
+      _hasDiskCache = true;
+      _backgroundRefresh();
+      return _cache!;
+    } catch (_) {
+      // Seed asset is optional. Fall through to network fetch if it is missing.
+    }
+
     return _fetchFromSupabase(onProgress: onProgress);
   }
 
@@ -322,7 +333,7 @@ class SupabaseGtfsService {
   Future<List<PuvRoute>> _fetchRoutes() async {
     final rows = await _fetchAll(
       'routes',
-      'route_id, route_short_name, route_long_name, route_type',
+      'route_id, route_short_name, route_long_name, route_type, base_fare, fare_per_km, min_km',
     );
     return rows
         .map<PuvRoute>(
@@ -331,6 +342,9 @@ class SupabaseGtfsService {
             shortName: r['route_short_name'] as String?,
             longName: r['route_long_name'] as String?,
             routeType: (r['route_type'] as num?)?.toInt(),
+            baseFare: (r['base_fare'] as num?)?.toDouble(),
+            farePerKm: (r['fare_per_km'] as num?)?.toDouble(),
+            minKm: (r['min_km'] as num?)?.toDouble(),
           ),
         )
         .toList();
@@ -485,6 +499,46 @@ class SupabaseGtfsService {
 
     return compute(_parseGtfsShapesDiskPayload, payload);
   }
+
+  Future<GtfsData> _readSeedFromAssets() async {
+    final payload = await rootBundle.loadString('assets/data/gtfs_seed.json');
+    return compute(_parseGtfsSeedPayload, payload);
+  }
+}
+
+GtfsData _parseGtfsSeedPayload(String payload) {
+  final raw = jsonDecode(payload) as Map<String, dynamic>;
+  final corePayload = [
+    jsonEncode(raw['stops'] as List? ?? const []),
+    jsonEncode(raw['routes'] as List? ?? const []),
+    jsonEncode(raw['trips'] as List? ?? const []),
+    jsonEncode(raw['stop_times'] as List? ?? const []),
+  ];
+  final core = _parseGtfsCoreDiskPayload(corePayload);
+  final shapesRaw = raw['shapes'];
+  final shapes = shapesRaw is Map<String, dynamic>
+      ? shapesRaw.map(
+          (k, v) => MapEntry(
+            k,
+            (v as List)
+                .map<List<double>>(
+                  (pt) => [
+                    (pt[0] as num).toDouble(),
+                    (pt[1] as num).toDouble(),
+                  ],
+                )
+                .toList(),
+          ),
+        )
+      : <String, List<List<double>>>{};
+
+  return (
+    stops: core.stops,
+    routes: core.routes,
+    trips: core.trips,
+    stopTimes: core.stopTimes,
+    shapes: shapes,
+  );
 }
 
 GtfsData _parseGtfsCoreDiskPayload(List<String> payload) {

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A single commute history entry stored locally on the device.
-/// Only populated for signed-in users.
+/// Available in guest mode and account mode.
 class CommuteHistoryEntry {
   final String originName;
   final String destinationName;
@@ -38,20 +38,20 @@ class CommuteHistoryEntry {
       );
 
   Map<String, dynamic> toJson() => {
-        'originName': originName,
-        'destinationName': destinationName,
-        'originLat': originLat,
-        'originLon': originLon,
-        'destLat': destLat,
-        'destLon': destLon,
-        'commutedAt': commutedAt.toIso8601String(),
-        'durationMinutes': durationMinutes,
-        'commuterType': commuterType,
-      };
+    'originName': originName,
+    'destinationName': destinationName,
+    'originLat': originLat,
+    'originLon': originLon,
+    'destLat': destLat,
+    'destLon': destLon,
+    'commutedAt': commutedAt.toIso8601String(),
+    'durationMinutes': durationMinutes,
+    'commuterType': commuterType,
+  };
 }
 
 /// Stores and retrieves commute history locally via SharedPreferences.
-/// Call [log] when the user completes a commute (account users only).
+/// Call [log] when the user completes a commute.
 class CommuteHistoryService {
   static const _key = 'para_commute_history';
   static const _max = 100;

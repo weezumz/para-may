@@ -55,7 +55,7 @@ const _slides = [
     description:
         'Explore every jeepney, bus, train, and tricycle route. Filter by type and save your favourites.',
     callouts: [
-      'Filter chips: Jeepney · Bus · Train · Tricycle',
+      'Filter chips: Jeepney · UV · Bus · Train · Tricycle',
       'Tap ♡ on a route card to save it',
       'Nearby routes shown based on your location',
     ],
@@ -78,7 +78,7 @@ const _slides = [
         'Set your commuter type so discounts are applied to every fare estimate automatically.',
     callouts: [
       'Change commuter type in Profile → Settings',
-      'Sign in to sync saved routes & history',
+      'Sign in only to sync saved locations across devices',
       'Access Help & Tutorial anytime from Profile',
     ],
   ),

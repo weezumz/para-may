@@ -1,10 +1,10 @@
 const SUPABASE_URL = "https://luezvymnwssxofecdfrm.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_zB56e07yslC0VK1MiS9Z0g_BHHkjEbM";
-const POLL_MS = 5000;
+const POLL_MS = 2000;
 const MANILA = [14.5995, 120.9842];
 
 const qs = new URLSearchParams(window.location.search);
-const shareId = qs.get("id") || "";
+const shareToken = qs.get("token") || "";
 
 const el = {
   statusPill:     document.querySelector("[data-status-pill]"),
@@ -23,7 +23,9 @@ const el = {
   stoppedBanner:  document.querySelector("[data-stopped-banner]"),
   stoppedText:    document.querySelector("[data-stopped-text]"),
   stoppedDismiss: document.querySelector("[data-stopped-dismiss]"),
+  currentLocationLabel: document.querySelector("[data-current-location-label]"),
   currentLocation: document.querySelector("[data-current-location]"),
+  locationHelper: document.querySelector("[data-location-helper]"),
   recenter:       document.querySelector("[data-recenter]"),
   copy:           document.querySelector("[data-copy]"),
 };
@@ -162,11 +164,24 @@ async function reverseGeocode(lat, lng) {
     if (!res.ok) return null;
     const data = await res.json();
     const a = data.address || {};
+    const primary =
+      data.name ||
+      a.amenity ||
+      a.shop ||
+      a.tourism ||
+      a.leisure ||
+      a.office ||
+      a.building ||
+      a.road ||
+      a.pedestrian ||
+      a.footway ||
+      a.path ||
+      a.square;
     const parts = [
-      a.road || a.pedestrian || a.footway || a.path || a.square,
+      primary,
       a.suburb || a.neighbourhood || a.quarter || a.village || a.town || a.city_district,
       a.city || a.municipality || a.county,
-    ].filter(Boolean);
+    ].filter((part, index, list) => part && list.indexOf(part) === index);
     lastLocationName = parts.slice(0, 2).join(", ") || data.display_name?.split(",")[0] || null;
     lastGeocodedPos = [lat, lng];
     return lastLocationName;
@@ -175,24 +190,35 @@ async function reverseGeocode(lat, lng) {
   }
 }
 
+function setLocationPlace(label, helper, value) {
+  el.currentLocationLabel.textContent = label;
+  el.currentLocation.textContent = value || "Resolving place name...";
+  el.locationHelper.textContent = helper || "";
+}
+
+function renderResolvedPlace(lat, lng, label, helper, fallback = "Unknown location") {
+  setLocationPlace(label, helper, lastLocationName || "Resolving place name...");
+  reverseGeocode(lat, lng).then(name => {
+    setLocationPlace(label, helper, name || fallback);
+  });
+}
+
 // ── Data fetch ────────────────────────────────────────────────────────────────
 
 async function fetchShare() {
-  // Join profiles table so we get the registered username directly.
-  const endpoint =
-    `${SUPABASE_URL}/rest/v1/location_shares` +
-    `?id=eq.${encodeURIComponent(shareId)}&select=*,profiles!profile_id(username)`;
-
-  const response = await fetch(endpoint, {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_location_share`, {
+    method: "POST",
     headers: {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json",
     },
+    body: JSON.stringify({ share_token: shareToken }),
   });
 
   if (!response.ok) throw new Error(`Supabase ${response.status}`);
-  const rows = await response.json();
-  return Array.isArray(rows) ? rows[0] : null;
+  const row = await response.json();
+  return row && typeof row === "object" ? row : null;
 }
 
 // ── Map update ────────────────────────────────────────────────────────────────
@@ -214,6 +240,7 @@ function updateMap(row) {
 
   if (!commuterMarker) {
     commuterMarker = L.marker(position, {
+      title: "Current shared location",
       icon: L.divIcon({
         className: "",
         html: '<span class="commuter-dot"></span>',
@@ -229,6 +256,7 @@ function updateMap(row) {
     const dest = [destLat, destLng];
     if (!destinationMarker) {
       destinationMarker = L.marker(dest, {
+        title: "Destination",
         icon: L.divIcon({
           className: "",
           html: '<span class="destination-pin"></span>',
@@ -279,11 +307,16 @@ function clearTrackingLayers() {
 
 function renderShare(row) {
   if (!row) {
-    setStatus("error", "Not found");
-    setOverlay("Tracking link not found", "This share may have expired or been removed.");
-    el.label.textContent = "Not found";
+    clearTrackingLayers();
+    setStatus("error", "Expired");
+    setOverlay(
+      "Shared location link expired or broken",
+      "This tracking link is no longer available. It may have expired or been removed."
+    );
+    el.label.textContent = "Link unavailable";
     el.avatar.textContent = "?";
     el.subtitle.textContent = "This tracking link is unavailable.";
+    el.stoppedBanner.classList.add("is-hidden");
     return;
   }
 
@@ -294,36 +327,75 @@ function renderShare(row) {
   const arrived = String(mode).toLowerCase() === "arrived";
   const hasPosition = expired ? false : updateMap(row);
   const stale = active && !arrived && staleByTimestamp(updatedAt);
+  const lat = Number(row.lat), lng = Number(row.lng);
+  const shareContextLabel =
+    active && !arrived && !stale ? String(row.share_context_label || "").trim() : "";
 
-  // Prefer: profiles join → username column → label column (strip email fallbacks)
-  const profileUsername = row.profiles?.username || "";
-  const rawUsername = profileUsername || row.username || "";
-  const rawLabel = row.label || "";
+  // Prefer denormalized share display data returned by the public RPC.
+  const rawDisplayName = row.display_name || "";
 
-  // Treat anything containing "@" followed by "." (i.e. an email) as no name
   const isEmail = (s) => /^[^@]+@[^@]+\.[^@]+$/.test(s);
-  const cleanUsername = !isEmail(rawUsername) ? rawUsername : "";
-  const cleanLabel = !isEmail(rawLabel) ? rawLabel : "";
-
-  const displayName = cleanUsername
-    ? `@${cleanUsername}`
-    : cleanLabel
-    ? cleanLabel.startsWith("@") ? cleanLabel : `@${cleanLabel}`
-    : "Para commuter";
+  const cleanDisplayName = !isEmail(rawDisplayName) ? rawDisplayName.trim() : "";
+  const displayName = cleanDisplayName || "Para commuter";
 
   const avatarLetter =
-    (cleanUsername || cleanLabel.replace(/^@/, ""))[0]?.toUpperCase() || "P";
+    displayName.replace(/^@/, "")[0]?.toUpperCase() || "P";
 
   el.label.textContent = displayName;
   el.avatar.textContent = avatarLetter;
-  el.mode.textContent = modeLabel(mode);
+  el.mode.textContent = shareContextLabel
+    ? `${modeLabel(mode)} - ${shareContextLabel}`
+    : modeLabel(mode);
   el.eta.textContent = Number.isFinite(Number(row.eta_minutes))
     ? `~${Number(row.eta_minutes)} min`
     : "--";
   el.destination.textContent = row.destination_name || "No destination shared";
   el.updated.textContent = updatedAt ? timeAgo(updatedAt) : "Received now";
   el.updated.classList.remove("is-stale");
-  el.currentLocation.textContent = "Locating…";
+  setLocationPlace("Currently at", "Resolving exact place name...", "Locating...");
+
+  const ONE_HOUR_MS = 60 * 60 * 1000;
+  const now = Date.now();
+
+  // Grace period: 1 hr after arrival, show "arrived and expired" before DB row is deleted at 2 hrs
+  // Use arrived_at if Flutter sets it, otherwise fall back to updated_at (Flutter stops updating on arrival)
+  if (arrived) {
+    const arrivedTime = row.arrived_at
+      ? new Date(row.arrived_at).getTime()
+      : updatedAt ? new Date(updatedAt).getTime() : null;
+    if (arrivedTime && now - arrivedTime > ONE_HOUR_MS) {
+      clearTrackingLayers();
+      if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+      setStatus("stopped", "Arrived");
+      el.subtitle.textContent = "Commuter has arrived. This link has expired.";
+      const dest = row.destination_name || "their destination";
+      setOverlay(
+        "This shared location track has expired",
+        `${displayName} has successfully arrived at ${dest}.`
+      );
+      el.stoppedBanner.classList.add("is-hidden");
+      return;
+    }
+  }
+
+  // Grace period: 1 hr after stopping without arriving, show "ended" before DB row is deleted at 2 hrs
+  // Use stopped_at if Flutter sets it, otherwise fall back to updated_at
+  if (!active && !arrived) {
+    const stoppedTime = row.stopped_at
+      ? new Date(row.stopped_at).getTime()
+      : updatedAt ? new Date(updatedAt).getTime() : null;
+    if (stoppedTime && now - stoppedTime > ONE_HOUR_MS) {
+      clearTrackingLayers();
+      setStatus("stopped", "Ended");
+      el.subtitle.textContent = "Location sharing has ended.";
+      setOverlay(
+        "Location sharing has ended",
+        `${displayName} stopped sharing their location. This link is no longer active.`
+      );
+      el.stoppedBanner.classList.add("is-hidden");
+      return;
+    }
+  }
 
   if (expired) {
     clearTrackingLayers();
@@ -333,7 +405,7 @@ function renderShare(row) {
       "Tracking link expired",
       arrived
         ? "The commuter arrived and this live share is no longer available."
-        : "This share stopped receiving live updates for more than 3 hours."
+        : "This share stopped receiving live updates."
     );
     el.stoppedBanner.classList.add("is-hidden");
     return;
@@ -344,10 +416,16 @@ function renderShare(row) {
     el.subtitle.textContent = "Sharing has stopped.";
     if (hasPosition) {
       setOverlay("", "", false);
+      const ago = updatedAt ? timeAgo(updatedAt) : "recently";
+      renderResolvedPlace(lat, lng, "Last seen at", `Last update ${ago}`);
       if (!stoppedBannerDismissed) {
-        const ago = updatedAt ? timeAgo(updatedAt) : "recently";
-        el.stoppedText.textContent = `${displayName} was last seen here ${ago}`;
+        el.stoppedText.textContent = `${displayName} was last seen ${ago}`;
         el.stoppedBanner.classList.remove("is-hidden");
+        reverseGeocode(lat, lng).then(name => {
+          if (name && !stoppedBannerDismissed) {
+            el.stoppedText.textContent = `${displayName} was last seen at ${name} ${ago}`;
+          }
+        });
       }
     } else {
       setOverlay("Sharing stopped", "The commuter ended this live location share.");
@@ -359,6 +437,7 @@ function renderShare(row) {
     setStatus("waiting", "Waiting");
     setOverlay("Waiting for GPS", "The commuter hasn't sent a usable location yet.");
     el.subtitle.textContent = "Waiting for GPS…";
+    setLocationPlace("Currently at", "", "Waiting for GPS...");
     return;
   }
 
@@ -368,29 +447,37 @@ function renderShare(row) {
     el.updated.textContent = (updatedAt ? timeAgo(updatedAt) : "Just now") + " · may be outdated";
     el.updated.classList.add("is-stale");
     el.subtitle.textContent = "Last known location shown.";
-    if (lastLocationName) el.currentLocation.textContent = lastLocationName;
+    renderResolvedPlace(
+      lat,
+      lng,
+      "Last seen at",
+      updatedAt ? `Last update ${timeAgo(updatedAt)}; may be outdated` : "May be outdated"
+    );
     return;
   }
 
   setStatus("live", arrived ? "Arrived" : "Live");
   setOverlay("", "", false);
   el.subtitle.textContent = arrived
-    ? "Arrived at destination. Link expires soon."
+    ? "Arrived at destination."
     : mode === "inactive"
     ? "Location sharing is active."
+    : shareContextLabel
+    ? shareContextLabel
     : `Currently ${modeLabel(mode).toLowerCase()}.`;
 
-  // Reverse geocode in the background; update the field when it resolves.
-  const lat = Number(row.lat), lng = Number(row.lng);
-  reverseGeocode(lat, lng).then(name => {
-    el.currentLocation.textContent = name || "Unknown location";
-  });
+  renderResolvedPlace(
+    lat,
+    lng,
+    arrived ? "Last seen at" : "Currently at",
+    updatedAt ? `Last update ${timeAgo(updatedAt)}` : "Live location"
+  );
 }
 
 // ── Polling ───────────────────────────────────────────────────────────────────
 
 async function refresh() {
-  if (!shareId) return;
+  if (!shareToken) return;
   try {
     renderShare(await fetchShare());
   } catch {
@@ -443,12 +530,12 @@ window.addEventListener("load", () => {
   initMap();
   bindActions();
 
-  if (!shareId) {
+  if (!shareToken) {
     setStatus("error", "Missing link");
     setOverlay("Missing tracking link", "Open the full link from the Para app.");
     el.label.textContent = "No share selected";
     el.avatar.textContent = "?";
-    el.subtitle.textContent = "This page needs a tracking ID.";
+    el.subtitle.textContent = "This page needs a tracking token.";
     el.recenter.disabled = true;
   } else {
     startPolling();

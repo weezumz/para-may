@@ -2,8 +2,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// Lightweight wrapper around flutter_local_notifications.
 /// Initialise once in main() via [NotificationService.init].
-/// Private alias `_NotificationService` used inside commute_page.dart
-/// by adding: `import '../services/notification_service.dart' as _NotificationService;`
 class NotificationService {
   NotificationService._();
 

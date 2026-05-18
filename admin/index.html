@@ -4,13 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Para Admin</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4"></script>
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet" />
   <link rel="stylesheet" href="admin.css" />
 </head>
 <body>
+  <div id="app-toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="login-screen">
     <section class="login-card">
       <div class="brand-row">
@@ -85,6 +89,11 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
           </span><span>Analytics</span>
         </button>
+        <button class="nav-item" data-view="audit">
+          <span class="nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4z"/></svg>
+          </span><span>Audit Logs</span>
+        </button>
         <button class="nav-item" data-view="bulkupload">
           <span class="nav-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
@@ -116,10 +125,22 @@
 
       <div class="content">
         <section class="view active" id="view-dashboard">
+          <div class="view-toolbar">
+            <div>
+              <h2>Operations Window</h2>
+              <p>Filter dashboard signals by recent activity.</p>
+            </div>
+            <select id="dashboard-window-filter" class="search-input">
+              <option value="1">Today</option>
+              <option value="7" selected>Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="all">All time</option>
+            </select>
+          </div>
           <div class="stats-row">
             <article class="stat-card"><span class="label">Routes</span><strong id="stat-routes">0</strong><small id="stat-routes-sub">0 missing fares</small></article>
             <article class="stat-card"><span class="label">Reports</span><strong id="stat-reports">0</strong><small id="stat-reports-sub">0 unresolved</small></article>
-            <article class="stat-card"><span class="label">Feedback</span><strong id="stat-feedback">0%</strong><small id="stat-feedback-sub">positive commute feedback</small></article>
+            <article class="stat-card"><span class="label">Data Quality</span><strong id="stat-feedback">0%</strong><small id="stat-feedback-sub">route data score</small></article>
             <article class="stat-card"><span class="label">Users</span><strong id="stat-users">0</strong><small id="stat-users-sub">registered accounts</small></article>
           </div>
 
@@ -147,6 +168,27 @@
                 <div><h2>Reports by Category</h2><p>Most common problems.</p></div>
               </div>
               <div class="chart-box"><canvas id="dash-chart-reports"></canvas></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><h2>Unresolved Trend</h2><p>Open report volume by day.</p></div>
+              </div>
+              <div class="chart-box"><canvas id="dash-chart-unresolved"></canvas></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><h2>Top Broken Routes</h2><p>Open route-related issues in this window.</p></div>
+              </div>
+              <div id="dashboard-broken-routes-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><h2>Most Saved Routes</h2><p>User saved-route demand signal.</p></div>
+              </div>
+              <div id="dashboard-used-routes-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
             </article>
           </div>
 
@@ -190,6 +232,14 @@
                 </div>
               </div>
               <div class="field">
+                <label for="rb-service-id">Service Days</label>
+                <select id="rb-service-id">
+                  <option value="all_week">All week (Mon–Sun)</option>
+                  <option value="weekday">Weekdays only (Mon–Fri)</option>
+                  <option value="weekend">Weekends only (Sat–Sun)</option>
+                </select>
+              </div>
+              <div class="field">
                 <label for="rb-longname">Forward Route Name</label>
                 <input id="rb-longname" placeholder="SVLN TODA - Delmundo" />
               </div>
@@ -217,6 +267,31 @@
                   <input id="rb-return-longname" placeholder="Delmundo - SVLN TODA" />
                 </div>
               </div>
+
+              <!-- Fare — shown/hidden based on route type -->
+              <div id="rb-fare-uv" style="display:none">
+                <div class="field">
+                  <label for="rb-flat-fare">Flat Fare (₱) <small style="font-weight:400;color:var(--text-secondary)">Fixed rate regardless of distance</small></label>
+                  <input id="rb-flat-fare" type="number" step="0.25" min="0" placeholder="e.g. 100" />
+                </div>
+              </div>
+              <div id="rb-fare-standard" style="display:none">
+                <div class="form-grid two">
+                  <div class="field">
+                    <label for="rb-base-fare">Base Fare (₱)</label>
+                    <input id="rb-base-fare" type="number" step="0.25" min="0" placeholder="e.g. 14" />
+                  </div>
+                  <div class="field">
+                    <label for="rb-per-km">Per KM (₱)</label>
+                    <input id="rb-per-km" type="number" step="0.01" min="0" placeholder="e.g. 2.00" />
+                  </div>
+                </div>
+                <div class="field" style="max-width:200px">
+                  <label for="rb-min-km">Min KM</label>
+                  <input id="rb-min-km" type="number" step="0.1" min="0" placeholder="e.g. 4" />
+                </div>
+              </div>
+
               <div class="form-actions">
                 <button class="btn btn-primary" id="rb-next1" disabled>Next: Map & Stops</button>
               </div>
@@ -224,47 +299,80 @@
           </div>
 
           <div class="rb-panel" id="rb-step2" style="display:none">
-            <article class="panel padded">
-              <div class="rb-map-container">
-                <div class="rb-search-bar">
-                  <div class="rb-pin-row">
-                    <input id="rb-origin-input" placeholder="Search origin..." autocomplete="off" />
-                    <button class="btn btn-pin" id="rb-pin-origin" title="Click map to set origin">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                      Pin Origin
-                    </button>
+            <div class="rb-split">
+
+              <!-- Left: controls -->
+              <div class="rb-controls">
+                <div class="rb-controls-scroll">
+
+                  <div class="rb-ctrl-section">
+                    <div class="rb-ctrl-label">Origin</div>
+                    <div class="rb-search-field">
+                      <div class="rb-search-row">
+                        <input id="rb-origin-input" placeholder="Search place in Philippines..." autocomplete="off" />
+                        <button class="rb-pin-btn" id="rb-pin-origin" title="Click map to pin origin">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                          Pin
+                        </button>
+                      </div>
+                      <div class="rb-search-results" id="rb-origin-results"></div>
+                    </div>
                   </div>
-                  <div class="rb-pin-row">
-                    <input id="rb-dest-input" placeholder="Search destination..." autocomplete="off" />
-                    <button class="btn btn-pin" id="rb-pin-dest" title="Click map to set destination">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                      Pin Destination
-                    </button>
+
+                  <div class="rb-ctrl-section">
+                    <div class="rb-ctrl-label">Destination</div>
+                    <div class="rb-search-field">
+                      <div class="rb-search-row">
+                        <input id="rb-dest-input" placeholder="Search destination in Philippines..." autocomplete="off" />
+                        <button class="rb-pin-btn" id="rb-pin-dest" title="Click map to pin destination">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                          Pin
+                        </button>
+                      </div>
+                      <div class="rb-search-results" id="rb-dest-results"></div>
+                    </div>
+                  </div>
+
+                  <div class="rb-ctrl-section">
+                    <div class="rb-ctrl-label">Draw Mode</div>
+                    <div class="rb-mode-toggle">
+                      <button class="rb-mode-btn active" data-mode="route">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                        Route Drawing
+                      </button>
+                      <button class="rb-mode-btn" data-mode="stops">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                        Stop Placement
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="rb-stops-panel" class="rb-stops-panel" style="display:none">
+                    <div class="rb-stops-header">
+                      Stops (<span id="rb-stop-count">0</span>) — click map to place
+                    </div>
+                    <div id="rb-stops-list"></div>
+                  </div>
+
+                </div>
+                <div class="rb-controls-footer">
+                  <button class="btn btn-subtle" id="rb-back2">← Back</button>
+                  <div style="display:flex;gap:6px">
+                    <button class="btn btn-danger-soft" id="rb-clear-route">Clear</button>
+                    <button class="btn btn-primary" id="rb-next2" disabled>Preview →</button>
                   </div>
                 </div>
-                <div class="rb-search-results left" id="rb-origin-results"></div>
-                <div class="rb-search-results right" id="rb-dest-results"></div>
+              </div>
+
+              <!-- Right: map -->
+              <div class="rb-map-pane">
                 <div id="rb-pin-hint" class="rb-pin-hint" style="display:none"></div>
-                <div class="rb-mode-toggle">
-                  <button class="rb-mode-btn active" data-mode="route">Route Drawing</button>
-                  <button class="rb-mode-btn" data-mode="stops">Stop Placement</button>
-                </div>
+                <div id="rb-map-status" class="rb-map-status" style="display:none" aria-live="polite"></div>
+                <div class="osm-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
                 <div id="rb-map"></div>
               </div>
-              <div id="rb-stops-panel" class="rb-stops-panel" style="display:none">
-                <div class="rb-stops-header">
-                  Stops (<span id="rb-stop-count">0</span>) - click the map to place stops on the route
-                </div>
-                <div id="rb-stops-list"></div>
-              </div>
-              <div class="form-actions split">
-                <button class="btn btn-subtle" id="rb-back2">Back</button>
-                <div>
-                  <button class="btn btn-danger-soft" id="rb-clear-route">Clear All</button>
-                  <button class="btn btn-primary" id="rb-next2" disabled>Next: Preview</button>
-                </div>
-              </div>
-            </article>
+
+            </div>
           </div>
 
           <div class="rb-panel" id="rb-step3" style="display:none">
@@ -409,17 +517,47 @@
             <article class="stat-card"><span class="label">Shape Points</span><strong id="kpi-shapes">0</strong><small>map geometry</small></article>
             <article class="stat-card"><span class="label">Saved Routes</span><strong id="kpi-saved">0</strong><small>user favorites</small></article>
           </div>
+          <div class="stats-row compact">
+            <article class="stat-card"><span class="label">Completed Commutes</span><strong id="kpi-commutes">0</strong><small id="kpi-commutes-sub">usage samples</small></article>
+            <article class="stat-card"><span class="label">Avg Travel Time</span><strong id="kpi-avg-duration">0m</strong><small id="kpi-avg-duration-sub">completed commute samples</small></article>
+            <article class="stat-card"><span class="label">ETA Error</span><strong id="kpi-eta-error">N/A</strong><small id="kpi-eta-error-sub">needs ETA + actual samples</small></article>
+            <article class="stat-card"><span class="label">Active Routes</span><strong id="kpi-active-routes">0</strong><small id="kpi-active-routes-sub">routes seen in usage data</small></article>
+          </div>
           <div class="analytics-grid">
             <article class="panel"><div class="panel-header"><div><h2>Routes by Type</h2><p>Modal coverage.</p></div></div><div class="chart-box tall"><canvas id="chart-routes-type"></canvas></div></article>
             <article class="panel"><div class="panel-header"><div><h2>Feedback Sentiment</h2><p>Positive vs negative signals.</p></div></div><div class="chart-box tall"><canvas id="chart-feedback"></canvas></div></article>
             <article class="panel"><div class="panel-header"><div><h2>Trip Direction</h2><p>Outbound and inbound balance.</p></div></div><div class="chart-box tall"><canvas id="chart-trips-direction"></canvas></div></article>
             <article class="panel"><div class="panel-header"><div><h2>Data Quality</h2><p>Missing fares and missing stop times.</p></div></div><div class="chart-box tall"><canvas id="chart-quality"></canvas></div></article>
+            <article class="panel"><div class="panel-header"><div><h2>Completed Commutes</h2><p>Commute volume by day.</p></div></div><div class="chart-box tall"><canvas id="chart-commutes-daily"></canvas></div></article>
             <article class="panel"><div class="panel-header"><div><h2>Daily Travel Time</h2><p>Average completed commute minutes by day.</p></div></div><div class="chart-box tall"><canvas id="chart-travel-daily"></canvas></div></article>
             <article class="panel"><div class="panel-header"><div><h2>Hourly Travel Time</h2><p>Average completed commute minutes by hour.</p></div></div><div class="chart-box tall"><canvas id="chart-travel-hourly"></canvas></div></article>
           </div>
           <article class="panel">
             <div class="panel-header"><div><h2>Top Reported Routes</h2><p>Routes with the most reports or negative leg feedback.</p></div></div>
             <div id="analytics-routes-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+          </article>
+          <div class="analytics-grid">
+            <article class="panel">
+              <div class="panel-header"><div><h2>Top Used Routes</h2><p>Routes seen in completed commutes and saved route legs.</p></div></div>
+              <div id="analytics-used-routes-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+            </article>
+            <article class="panel">
+              <div class="panel-header"><div><h2>Top Origin-Destination Pairs</h2><p>Repeated commute demand by endpoint names.</p></div></div>
+              <div id="analytics-od-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-audit">
+          <article class="panel">
+            <div class="panel-header">
+              <div><h2>Audit Logs</h2><p>Recent admin actions, role context, and affected records.</p></div>
+              <div class="actions">
+                <input type="text" class="search-input" id="audit-search" placeholder="Search actor, action, target..." />
+                <button class="btn btn-subtle" id="audit-refresh-btn">Refresh</button>
+              </div>
+            </div>
+            <div id="audit-table" class="table-wrap"><div class="table-loading">Loading...</div></div>
           </article>
         </section>
 
@@ -492,7 +630,7 @@
       <input type="hidden" id="user-modal-id" />
       <div class="field"><label for="u-email">Email</label><input id="u-email" type="email" /></div>
       <div class="field"><label for="u-name">Display Name / Username</label><input id="u-name" /></div>
-      <div class="field"><label for="u-role">Role</label><select id="u-role"><option value="user">User</option><option value="admin">Admin</option><option value="operator">Operator</option></select></div>
+      <div class="field"><label for="u-role">Role</label><select id="u-role"><option value="user">User</option><option value="support">Support</option><option value="operator">Operator</option><option value="admin">Admin</option><option value="superadmin">Superadmin</option></select></div>
       <div class="field" id="u-password-field"><label for="u-password">Temporary Password</label><input id="u-password" type="password" placeholder="Required for new users" /></div>
       <div id="user-modal-error" class="notice error"></div>
       <div class="modal-actions"><button class="btn btn-subtle" id="user-modal-cancel">Cancel</button><button class="btn btn-primary" id="user-modal-save">Save</button></div>
@@ -521,7 +659,7 @@
         <div id="rm-description" style="font-size:13px;line-height:1.65;padding:13px;background:var(--bg);border-radius:8px;white-space:pre-wrap;min-height:48px"></div>
       </div>
       <div class="field">
-        <label for="rm-notes">Admin Notes <span style="color:var(--muted);font-weight:400;font-size:11px">— private, saved in your browser</span></label>
+        <label for="rm-notes">Admin Notes <span style="color:var(--muted);font-weight:400;font-size:11px">private, synced to Supabase when configured</span></label>
         <textarea id="rm-notes" rows="3" placeholder="Add internal notes, follow-up actions, or findings..." style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical;font:inherit;font-size:13px"></textarea>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap">
@@ -573,6 +711,7 @@
     </div>
   </div>
 
+  <script src="/api/runtime-config"></script>
   <script src="config.js"></script>
   <script src="admin.js"></script>
 </body>

@@ -3,9 +3,11 @@ import 'transit_data.dart';
 
 class _RaptorConfig {
   final double transferPenalty;
+  final double trainTransferPenaltyFactor;
   final double todaTransferPenalty;
   final double transitCostWeight;
   final double trainCostDivisor;
+  final double uvCostDivisor;
   final double busCostDivisor;
   final double tricycleCostDivisor;
   final double maxOriginWalkMeters;
@@ -16,9 +18,11 @@ class _RaptorConfig {
 
   const _RaptorConfig({
     required this.transferPenalty,
+    required this.trainTransferPenaltyFactor,
     required this.todaTransferPenalty,
     required this.transitCostWeight,
     required this.trainCostDivisor,
+    required this.uvCostDivisor,
     required this.busCostDivisor,
     required this.tricycleCostDivisor,
     required this.maxOriginWalkMeters,
@@ -31,9 +35,11 @@ class _RaptorConfig {
   // Balanced default — used for the "Can't find this vehicle?" alternative search
   static const balanced = _RaptorConfig(
     transferPenalty: 500.0,
+    trainTransferPenaltyFactor: 0.7,
     todaTransferPenalty: 150.0,
     transitCostWeight: 0.05,
-    trainCostDivisor: 1.7,
+    trainCostDivisor: 2.4,
+    uvCostDivisor: 1.15,
     busCostDivisor: 1.0,
     tricycleCostDivisor: 1.3,
     maxOriginWalkMeters: 1000.0,
@@ -49,9 +55,11 @@ class _RaptorConfig {
   // bus ≈ 0.40. Transfer penalty ≈ 3-min wait (3 × 80 = 240).
   static const fastest = _RaptorConfig(
     transferPenalty: 240.0,
+    trainTransferPenaltyFactor: 0.45,
     todaTransferPenalty: 50.0, // lower penalty = tricycles board more readily
     transitCostWeight: 0.48,
-    trainCostDivisor: 4.0,
+    trainCostDivisor: 6.0,
+    uvCostDivisor: 1.25,
     busCostDivisor: 1.2,
     tricycleCostDivisor: 1.6,
     maxOriginWalkMeters: 1000.0,
@@ -65,9 +73,11 @@ class _RaptorConfig {
   // discounted because their fare per km is higher than jeepneys/buses.
   static const cheapest = _RaptorConfig(
     transferPenalty: 1200.0,
+    trainTransferPenaltyFactor: 1.0,
     todaTransferPenalty: 300.0,
     transitCostWeight: 0.08,
     trainCostDivisor: 0.7,
+    uvCostDivisor: 0.9,
     busCostDivisor: 0.9,
     tricycleCostDivisor: 0.55,
     maxOriginWalkMeters: 1200.0,
@@ -81,9 +91,11 @@ class _RaptorConfig {
   // long jeepney or bus leg over any combination that requires changing vehicles.
   static const conventional = _RaptorConfig(
     transferPenalty: 2000.0,
+    trainTransferPenaltyFactor: 0.75,
     todaTransferPenalty: 400.0,
     transitCostWeight: 0.03,
-    trainCostDivisor: 1.7,
+    trainCostDivisor: 2.2,
+    uvCostDivisor: 1.05,
     busCostDivisor: 1.0,
     tricycleCostDivisor: 1.1,
     maxOriginWalkMeters: 900.0,
@@ -103,32 +115,8 @@ class Raptor {
   static const double _originSearchRadius = 800.0;
   static const double _originRadiusStep = 250.0;
   static const double _maxSingleWalkLegMeters = 1500.0;
-  static const int _maxRounds = 6;
+  static const int _maxRounds = 5;
   static const int _maxCandidatesPerRoute = 5;
-  // ────────────────────────────────────────────────────────────────────────
-
-  // ── Train schedule awareness ────────────────────────────────────────────
-  // Based on actual Manila train operating hours (2025):
-  //   LRT-1: Weekday 4:30 AM – 10:30 PM | Weekend 5:00 AM – 9:30 PM
-  //   LRT-2: Weekday 4:50 AM – 10:00 PM | Weekend 4:50 AM – 9:30 PM
-  //   MRT-3: Weekday 5:00 AM – 11:00 PM | Weekend 5:00 AM – 9:30 PM
-  // Simplified: exclude train routes before opening or after closing.
-  static bool _trainsRunning() {
-    final now = DateTime.now();
-    final hour = now.hour;
-    final minute = now.minute;
-    final timeMinutes = hour * 60 + minute; // e.g. 4:30 AM = 270
-    final isWeekday =
-        now.weekday >= DateTime.monday && now.weekday <= DateTime.friday;
-
-    if (isWeekday) {
-      // Weekday: 4:30 AM (270) to 10:00 PM (1320)
-      return timeMinutes >= 270 && timeMinutes <= 1320;
-    } else {
-      // Weekend: 5:00 AM (300) to 9:00 PM (1260)
-      return timeMinutes >= 300 && timeMinutes <= 1260;
-    }
-  }
   // ────────────────────────────────────────────────────────────────────────
 
   Raptor(this.data);
@@ -189,6 +177,9 @@ class Raptor {
     );
 
     final parents = <String, _Parent>{};
+    final excludedBaseRouteId = excludeRouteId == null
+        ? null
+        : data.baseRouteId(excludeRouteId);
 
     // --- Initial Walking Phase (Origin -> Stops) ---
     List<Transfer> originNearby = [];
@@ -252,9 +243,6 @@ class Raptor {
       );
     }
 
-    // Pre-compute train availability once per search (not per iteration)
-    final trainsAvailable = _trainsRunning();
-
     while (markedStops.isNotEmpty && currentRound < _maxRounds) {
       currentRound++;
 
@@ -262,9 +250,8 @@ class Raptor {
       for (var stopId in markedStops) {
         final routes = data.routesByStop[stopId] ?? [];
         for (var rid in routes) {
-          if (rid == excludeRouteId) continue;
-          // Skip train routes outside operating hours
-          if (!trainsAvailable && _routeTransitType(rid) == TransitType.train) {
+          if (excludedBaseRouteId != null &&
+              data.baseRouteId(rid) == excludedBaseRouteId) {
             continue;
           }
           final stopIndices = data.stopIndexByRoute[rid]!;
@@ -304,11 +291,15 @@ class Raptor {
           // 1. Can we board here?
           final prevRoundCost = roundCosts[currentRound - 1][stopId] ?? inf;
           if (prevRoundCost < infinity) {
-            final isTricycle =
-                _routeTransitType(routeId) == TransitType.tricycle;
+            final transitType = _routeTransitType(routeId);
+            final isTrain = transitType == TransitType.train;
+            final isTricycle = transitType == TransitType.tricycle;
             final penalty = currentRound > 1
                 ? (isTricycle
                       ? config.todaTransferPenalty
+                      : isTrain
+                      ? config.transferPenalty *
+                            config.trainTransferPenaltyFactor
                       : config.transferPenalty)
                 : 0.0;
             final potentialBoardingCost = prevRoundCost + penalty;
@@ -326,10 +317,13 @@ class Raptor {
 
             final transitType = _routeTransitType(routeId);
             final isTrain = transitType == TransitType.train;
+            final isUv = transitType == TransitType.uvExpress;
             final isBus = transitType == TransitType.bus;
             final isTricycle = transitType == TransitType.tricycle;
             final effectiveWeight = isTrain
                 ? (config.transitCostWeight / config.trainCostDivisor)
+                : isUv
+                ? (config.transitCostWeight / config.uvCostDivisor)
                 : isBus
                 ? (config.transitCostWeight / config.busCostDivisor)
                 : isTricycle
@@ -571,6 +565,10 @@ class Raptor {
 
     final upper = routeId.toUpperCase();
     if (upper.startsWith('ROUTE')) return TransitType.train;
+    if (upper.contains('UVE') ||
+        RegExp(r'(^|[^A-Z])UV([^A-Z]|$)').hasMatch(upper)) {
+      return TransitType.uvExpress;
+    }
     if (upper.contains('PUB')) return TransitType.bus;
     if (upper.startsWith('TODA_') || upper.contains('TRIC')) {
       return TransitType.tricycle;

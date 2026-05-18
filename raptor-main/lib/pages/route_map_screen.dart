@@ -47,8 +47,9 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     final icon = switch (type) {
       TransitType.train => Icons.train,
       TransitType.jeepney => Icons.airport_shuttle,
+      TransitType.uvExpress => Icons.directions_car_filled,
       TransitType.bus => Icons.directions_bus,
-      TransitType.tricycle => Icons.directions_transit,
+      TransitType.tricycle => Icons.two_wheeler,
     };
     return Icon(icon, color: _vehicleColor(type), size: size);
   }
@@ -59,6 +60,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         return ParaColors.primary;
       case TransitType.jeepney:
         return ParaColors.gold;
+      case TransitType.uvExpress:
+        return ParaColors.uvText;
       case TransitType.bus:
         return ParaColors.red;
       case TransitType.tricycle:
@@ -86,6 +89,50 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     return total / 1000.0;
   }
 
+  Future<void> _drawRouteCoordinates(List<dynamic> coordinates) async {
+    if (_mapboxMap == null || coordinates.length < 2) return;
+
+    setState(() => _routeDistanceKm = _polylineDistanceKm(coordinates));
+
+    final geoJson = jsonEncode({
+      'type': 'FeatureCollection',
+      'features': [
+        {
+          'type': 'Feature',
+          'geometry': {'type': 'LineString', 'coordinates': coordinates},
+          'properties': {},
+        },
+      ],
+    });
+
+    try {
+      await _mapboxMap!.style.addSource(
+        GeoJsonSource(id: 'route-source', data: geoJson),
+      );
+    } catch (_) {
+      try {
+        await _mapboxMap!.style.setStyleSourceProperty(
+          'route-source',
+          'data',
+          geoJson,
+        );
+      } catch (_) {}
+    }
+
+    try {
+      await _mapboxMap!.style.addLayer(
+        LineLayer(
+          id: 'route-layer',
+          sourceId: 'route-source',
+          lineColor: ParaColors.primary.toARGB32(),
+          lineWidth: 5.0,
+          lineCap: LineCap.ROUND,
+          lineJoin: LineJoin.ROUND,
+        ),
+      );
+    } catch (_) {}
+  }
+
   Future<void> _drawStops() async {
     if (_mapboxMap == null || widget.stops.isEmpty) return;
 
@@ -103,10 +150,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                 'type': 'Point',
                 'coordinates': [e.value.lon, e.value.lat],
               },
-              'properties': {
-                'name': e.value.name,
-                'sequence': e.key + 1,
-              },
+              'properties': {'name': e.value.name, 'sequence': e.key + 1},
             },
           )
           .toList(),
@@ -156,6 +200,9 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
 
   Future<void> _drawRoute() async {
     if (_mapboxMap == null || widget.stops.isEmpty) return;
+    final fallbackCoordinates = widget.stops
+        .map((s) => [s.lon, s.lat])
+        .toList();
     try {
       final stops = widget.stops;
       final first = stops.first;
@@ -173,53 +220,22 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
       );
 
       final response = await http.get(url);
-      if (response.statusCode != 200) return;
+      if (response.statusCode != 200) {
+        await _drawRouteCoordinates(fallbackCoordinates);
+        return;
+      }
 
       final data = jsonDecode(response.body);
       final routes = data['routes'] as List<dynamic>;
-      if (routes.isEmpty) return;
+      if (routes.isEmpty) {
+        await _drawRouteCoordinates(fallbackCoordinates);
+        return;
+      }
 
       final coordinates = routes[0]['geometry']['coordinates'] as List<dynamic>;
-
-      // Compute and store route distance
-      setState(() => _routeDistanceKm = _polylineDistanceKm(coordinates));
-
-      final geoJson = jsonEncode({
-        'type': 'FeatureCollection',
-        'features': [
-          {
-            'type': 'Feature',
-            'geometry': {
-              'type': 'LineString',
-              'coordinates': coordinates,
-            },
-            'properties': {},
-          },
-        ],
-      });
-
-      await _mapboxMap!.style.addSource(
-        GeoJsonSource(id: 'route-source', data: geoJson),
-      );
-
-      await _mapboxMap!.style.addLayer(
-        LineLayer(
-          id: 'route-layer',
-          sourceId: 'route-source',
-          lineColor: ParaColors.primary.toARGB32(),
-          lineWidth: 4.0,
-          lineCap: LineCap.ROUND,
-          lineJoin: LineJoin.ROUND,
-        ),
-      );
+      await _drawRouteCoordinates(coordinates);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not draw route. Check your connection.'),
-          ),
-        );
-      }
+      await _drawRouteCoordinates(fallbackCoordinates);
     }
   }
 
@@ -231,37 +247,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         .map((pt) => [pt[1], pt[0]])
         .toList();
 
-    // Compute and store route distance from shape polyline
-    setState(() => _routeDistanceKm = _polylineDistanceKm(coordinates));
-
-    final geoJson = jsonEncode({
-      'type': 'FeatureCollection',
-      'features': [
-        {
-          'type': 'Feature',
-          'geometry': {
-            'type': 'LineString',
-            'coordinates': coordinates,
-          },
-          'properties': {},
-        },
-      ],
-    });
-
-    await _mapboxMap!.style.addSource(
-      GeoJsonSource(id: 'route-source', data: geoJson),
-    );
-
-    await _mapboxMap!.style.addLayer(
-      LineLayer(
-        id: 'route-layer',
-        sourceId: 'route-source',
-        lineColor: ParaColors.primary.toARGB32(),
-        lineWidth: 4.0,
-        lineCap: LineCap.ROUND,
-        lineJoin: LineJoin.ROUND,
-      ),
-    );
+    await _drawRouteCoordinates(coordinates);
   }
 
   Future<void> _onMapTap(MapContentGestureContext context) async {
@@ -324,9 +310,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         widget.route.longName ?? widget.route.shortName ?? widget.route.id;
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => ReportsPage(prefilledRoute: routeName),
-      ),
+      MaterialPageRoute(builder: (_) => ReportsPage(prefilledRoute: routeName)),
     );
   }
 

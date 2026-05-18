@@ -66,6 +66,9 @@ class _NavigationModePageState extends State<NavigationModePage> {
   geoLoc.Position? _lastPos;
   double _bearing = 0; // device heading for camera
   double _distanceToCurrentStep = 0;
+  DateTime? _lastGoodGps;
+  bool _gpsUnavailable = false;
+  StreamSubscription<dynamic>? _gpsWatchdog;
 
   // ── Alert flags (reset per leg) ───────────────────────────────────────────
   bool _boardingAlertShown = false;
@@ -88,6 +91,7 @@ class _NavigationModePageState extends State<NavigationModePage> {
 
   @override
   void dispose() {
+    _gpsWatchdog?.cancel();
     _gpsSub?.cancel();
     super.dispose();
   }
@@ -173,6 +177,14 @@ class _NavigationModePageState extends State<NavigationModePage> {
   // ── GPS ────────────────────────────────────────────────────────────────────
 
   void _startGPS() {
+    _lastGoodGps = DateTime.now();
+    _gpsWatchdog = Stream.periodic(const Duration(seconds: 5)).listen((_) {
+      if (!mounted) return;
+      final stale =
+          DateTime.now().difference(_lastGoodGps!) >
+          const Duration(seconds: 10);
+      if (stale != _gpsUnavailable) setState(() => _gpsUnavailable = stale);
+    });
     _gpsSub = geoLoc.Geolocator.getPositionStream(
       locationSettings: const geo.LocationSettings(
         accuracy: geoLoc.LocationAccuracy.high,
@@ -183,10 +195,12 @@ class _NavigationModePageState extends State<NavigationModePage> {
   void _onPosition(geoLoc.Position pos) {
     if (!mounted) return;
     if (pos.accuracy > 50) return; // Ignore inaccurate points (urban canyon)
+    _lastGoodGps = DateTime.now();
     final heading = _cameraBearingFor(pos);
     setState(() {
       _bearing = heading;
       _lastPos = pos;
+      _gpsUnavailable = false;
     });
     _updateCamera(pos);
     _checkProgress(pos);
@@ -335,15 +349,14 @@ class _NavigationModePageState extends State<NavigationModePage> {
       }
     }
 
-    // Boarding alert when within 100m of boarding stop
-    if (distToLegEnd < 100 && !_boardingAlertShown) {
+    final nextLeg = _legIndex + 1 < _legs.length ? _legs[_legIndex + 1] : null;
+    if (nextLeg != null &&
+        !nextLeg.isWalking &&
+        distToLegEnd < 35 &&
+        !_boardingAlertShown) {
       _boardingAlertShown = true;
-      final nextLeg = _legIndex + 1 < _legs.length
-          ? _legs[_legIndex + 1]
-          : null;
-      final routeName = nextLeg != null && !nextLeg.isWalking
-          ? (widget.data.routes[nextLeg.routeId]?.displayName ?? 'your vehicle')
-          : 'your vehicle';
+      final routeName =
+          widget.data.routes[nextLeg.routeId]?.displayName ?? 'your vehicle';
       _showSnack('Sakay na! Board $routeName here.', ParaColors.primary);
     }
 
@@ -386,22 +399,19 @@ class _NavigationModePageState extends State<NavigationModePage> {
     final elapsedMinutes = completedAt.difference(_startedAt).inMinutes;
     final durationMinutes = elapsedMinutes < 1 ? 1 : elapsedMinutes;
 
-    // Log commute history for signed-in users
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user != null) {
-      final entry = CommuteHistoryEntry(
-        originName: widget.origin.name,
-        destinationName: widget.destination.name,
-        originLat: widget.origin.lat,
-        originLon: widget.origin.lon,
-        destLat: widget.destination.lat,
-        destLon: widget.destination.lon,
-        commutedAt: completedAt,
-        durationMinutes: durationMinutes,
-        commuterType: 'Student', // Or fetch from prefs
-      );
-      CommuteHistoryService.log(entry);
-    }
+    // Commute history is local, so guests can use it too.
+    final entry = CommuteHistoryEntry(
+      originName: widget.origin.name,
+      destinationName: widget.destination.name,
+      originLat: widget.origin.lat,
+      originLon: widget.origin.lon,
+      destLat: widget.destination.lat,
+      destLon: widget.destination.lon,
+      commutedAt: completedAt,
+      durationMinutes: durationMinutes,
+      commuterType: 'Student', // Or fetch from prefs
+    );
+    CommuteHistoryService.log(entry);
     unawaited(
       _logCommuteAnalytics(
         durationMinutes: durationMinutes,
@@ -785,34 +795,6 @@ class _NavigationModePageState extends State<NavigationModePage> {
             ),
             const SizedBox(height: 24),
             if (user == null) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0x0F2563EB),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0x302563EB)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 16,
-                      color: ParaColors.primary,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Sign in to sync your routes across devices. For now, it will be saved locally.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: ParaColors.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -821,7 +803,7 @@ class _NavigationModePageState extends State<NavigationModePage> {
                     await _saveCommuteRoute();
                   },
                   icon: const Icon(Icons.bookmark_border, size: 18),
-                  label: const Text('Save Locally'),
+                  label: const Text('Save Route'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: ParaColors.primary,
                     foregroundColor: Colors.white,
@@ -1037,9 +1019,9 @@ class _NavigationModePageState extends State<NavigationModePage> {
         LineLayer(
           id: 'nav-route-completed-layer',
           sourceId: 'nav-route-completed-source',
-          lineColor: const Color(0xFF9AA3AF).toARGB32(),
+          lineColor: ParaColors.primary.toARGB32(),
           lineWidth: 6,
-          lineOpacity: 0.85,
+          lineOpacity: 0.0, // invisible — path appears to shrink as user walks
           lineCap: LineCap.ROUND,
           lineJoin: LineJoin.ROUND,
         ),
@@ -1143,6 +1125,9 @@ class _NavigationModePageState extends State<NavigationModePage> {
             child: _buildBottomBar(leg, safeBottom),
           ),
 
+          // ── GPS unavailable warning ────────────────────────────────────────
+          _buildGpsBanner(safeTop),
+
           // ── Exit Button (top-right, above the banner) ──────────────────────
           Positioned(
             top: safeTop + 12,
@@ -1167,6 +1152,35 @@ class _NavigationModePageState extends State<NavigationModePage> {
   }
 
   // ── Top Banner ──────────────────────────────────────────────────────────────
+
+  Widget _buildGpsBanner(double safeTop) {
+    if (!_gpsUnavailable) return const SizedBox.shrink();
+    return Positioned(
+      top: safeTop + 12,
+      left: 12,
+      right: 56,
+      child: Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFFFFF3CD),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.gps_off, color: Color(0xFF856404), size: 16),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'GPS unavailable — location may be inaccurate',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF856404)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   // ── Bottom Bar ──────────────────────────────────────────────────────────────
 
@@ -1298,22 +1312,40 @@ class _NavigationModePageState extends State<NavigationModePage> {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    const Icon(
-                      Icons.directions_walk,
-                      size: 18,
-                      color: Color(0xFF1B4332),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      steps.isEmpty
-                          ? 'Walking directions loading'
-                          : '${steps.length} walking steps',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF1A1A1A),
+                    if (leg?.isWalking == true && _currentSteps == null) ...[
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF1B4332),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Loading walking directions',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1A1A1A),
+                        ),
+                      ),
+                    ] else ...[
+                      const Icon(
+                        Icons.directions_walk,
+                        size: 18,
+                        color: Color(0xFF1B4332),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${steps.length} walking steps',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1A1A1A),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 8),

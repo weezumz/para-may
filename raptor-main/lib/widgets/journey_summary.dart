@@ -37,6 +37,11 @@ class JourneyLegFlowRow extends StatelessWidget {
             fg = ParaColors.trainText;
             label = routeTag.isNotEmpty ? routeTag : 'Train';
             break;
+          case TransitType.uvExpress:
+            bg = ParaColors.uvBg;
+            fg = ParaColors.uvText;
+            label = routeTag.isNotEmpty ? 'UV: $routeTag' : 'UV';
+            break;
           case TransitType.bus:
             bg = ParaColors.busBg;
             fg = ParaColors.busText;
@@ -131,6 +136,7 @@ class JourneyStats extends StatelessWidget {
         final transitType = routeData.routes[leg.routeId]?.transitType;
         final speed = switch (transitType) {
           TransitType.train => 667.0,
+          TransitType.uvExpress => 233.0,
           TransitType.bus => 200.0,
           TransitType.tricycle => 200.0,
           TransitType.jeepney || null => 167.0,
@@ -288,11 +294,13 @@ class JourneyStats extends StatelessWidget {
 class JourneyOverview extends StatelessWidget {
   final List<Leg> legs;
   final TransitData routeData;
+  final String commuterType;
 
   const JourneyOverview({
     super.key,
     required this.legs,
     required this.routeData,
+    required this.commuterType,
   });
 
   @override
@@ -314,12 +322,7 @@ class JourneyOverview extends StatelessWidget {
       } else {
         final transitType = routeData.routes[leg.routeId]?.transitType;
         icon = transitType != null
-            ? Image.asset(
-                transitType.assetPath,
-                width: iconSz,
-                height: iconSz,
-                fit: BoxFit.contain,
-              )
+            ? _transitIcon(transitType, iconSz)
             : const Icon(
                 Icons.directions_transit,
                 size: iconSz,
@@ -330,6 +333,13 @@ class JourneyOverview extends StatelessWidget {
       final routeDisplayName = leg.isWalking
           ? null
           : routeData.routes[leg.routeId]?.displayName;
+      final legFare = leg.isWalking
+          ? 0.0
+          : JourneyDisplay.calcLegFare(
+              leg: leg,
+              routeData: routeData,
+              commuterType: commuterType,
+            );
       items.add(
         Column(
           mainAxisSize: MainAxisSize.min,
@@ -357,6 +367,17 @@ class JourneyOverview extends StatelessWidget {
                 ),
               ),
             ],
+            if (legFare > 0) ...[
+              const SizedBox(height: 2),
+              Text(
+                '\u20B1${legFare.ceil()}',
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: ParaColors.green,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ],
         ),
       );
@@ -365,11 +386,7 @@ class JourneyOverview extends StatelessWidget {
         items.add(
           const Padding(
             padding: EdgeInsets.only(bottom: 14),
-            child: Icon(
-              Icons.chevron_right,
-              size: 14,
-              color: Colors.grey,
-            ),
+            child: Icon(Icons.chevron_right, size: 14, color: Colors.grey),
           ),
         );
       }
@@ -383,4 +400,106 @@ class JourneyOverview extends StatelessWidget {
       ),
     );
   }
+}
+
+class JourneyStepList extends StatelessWidget {
+  final List<Leg> legs;
+  final TransitData routeData;
+  final String commuterType;
+
+  const JourneyStepList({
+    super.key,
+    required this.legs,
+    required this.routeData,
+    required this.commuterType,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const iconSz = 18.0;
+    final rows = <Widget>[];
+
+    for (int i = 0; i < legs.length; i++) {
+      final leg = legs[i];
+      final dist = JourneyDisplay.legDistanceMeters(leg, routeData);
+      final distLabel = JourneyDisplay.formatDistance(dist);
+
+      final toStopName = leg.toStopId == '__DESTINATION__'
+          ? 'Destination'
+          : (routeData.stops[leg.toStopId]?.name ?? 'Destination');
+
+      Widget icon;
+      String description;
+
+      if (leg.isWalking) {
+        icon = const Icon(
+          Icons.directions_walk,
+          size: iconSz,
+          color: Colors.grey,
+        );
+        description = 'Walk $distLabel to $toStopName';
+      } else {
+        final route = routeData.routes[leg.routeId];
+        final transitType = route?.transitType;
+        icon = transitType != null
+            ? _transitIcon(transitType, iconSz)
+            : const Icon(
+                Icons.directions_transit,
+                size: iconSz,
+                color: ParaColors.primary,
+              );
+
+        final routeName =
+            route?.longName ?? route?.shortName ?? leg.routeId ?? '';
+        description = 'Take $routeName to $toStopName · $distLabel';
+      }
+
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: icon,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                description,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: leg.isWalking ? Colors.grey : ParaColors.textPrimary,
+                  fontWeight: leg.isWalking
+                      ? FontWeight.normal
+                      : FontWeight.w500,
+                ),
+                softWrap: true,
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (i < legs.length - 1) {
+        rows.add(const SizedBox(height: 8));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: rows,
+    );
+  }
+}
+
+Widget _transitIcon(TransitType type, double size) {
+  if (type == TransitType.uvExpress) {
+    return Icon(type.icon, size: size, color: ParaColors.uvText);
+  }
+  return Image.asset(
+    type.assetPath,
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+  );
 }

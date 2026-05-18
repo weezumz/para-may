@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:raptor/engine/journey_labeler.dart';
 import 'package:raptor/engine/transit_data.dart';
 import 'package:raptor/models/models.dart';
+import 'package:raptor/services/journey_display_service.dart';
 
 void main() {
   test('returns every label for a single journey', () {
@@ -46,6 +47,62 @@ void main() {
 
     expect(labels[0], isNot(contains(JourneyLabel.fastest)));
     expect(labels[1], contains(JourneyLabel.fastest));
+  });
+
+  test('fastest label uses displayed ETA overrides', () {
+    final data = _sampleTransitData();
+    final longJourney = Journey([
+      Leg(
+        fromStopId: 'a',
+        toStopId: 'c',
+        startTime: 0,
+        endTime: 600,
+        routeId: 'PUJ_LONG',
+      ),
+    ]);
+    final shortJourney = Journey([
+      Leg(
+        fromStopId: 'a',
+        toStopId: 'b',
+        startTime: 0,
+        endTime: 600,
+        routeId: 'PUJ_SHORT',
+      ),
+    ]);
+
+    final labels = labelJourneys(
+      [longJourney, shortJourney],
+      data,
+      displayedEtaMinutes: const {0: 5, 1: 30},
+    );
+
+    expect(labels[0], contains(JourneyLabel.fastest));
+    expect(labels[1], isNot(contains(JourneyLabel.fastest)));
+  });
+
+  test('journey enricher does not invent transfer walks', () {
+    final data = _sampleTransitData();
+    final journey = Journey([
+      Leg(
+        fromStopId: 'a',
+        toStopId: 'b',
+        startTime: 0,
+        endTime: 600,
+        routeId: 'PUJ_SHORT',
+      ),
+      Leg(
+        fromStopId: 'c',
+        toStopId: 'x',
+        startTime: 0,
+        endTime: 600,
+        routeId: 'PUJ_LONG',
+      ),
+    ]);
+
+    final legs = JourneyLegEnricher().enrich(journey, data);
+
+    expect(legs, hasLength(2));
+    expect(legs.any((leg) => leg.isWalking), isFalse);
   });
 }
 

@@ -1,5 +1,24 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum TripVehicle { jeepney, uvExpress, bus, train, tricycle }
+
+extension TripVehiclePrefs on TripVehicle {
+  String get label {
+    switch (this) {
+      case TripVehicle.jeepney:
+        return 'Jeepney';
+      case TripVehicle.uvExpress:
+        return 'UV';
+      case TripVehicle.bus:
+        return 'Bus';
+      case TripVehicle.train:
+        return 'Train';
+      case TripVehicle.tricycle:
+        return 'Tricycle';
+    }
+  }
+}
+
 /// Commuter types: 'regular', 'student', 'senior', 'pwd'
 class CommuterPrefsService {
   static const String _commuterTypeKey = 'commuter_type';

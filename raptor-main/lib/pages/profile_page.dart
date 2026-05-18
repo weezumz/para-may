@@ -105,6 +105,23 @@ class _ProfilePageState extends State<ProfilePage> {
                     'Saved Locations',
                     _openSavedLocations,
                   ),
+                  _MenuItem(
+                    Icons.history,
+                    'Commute History',
+                    _openCommuteHistory,
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 20),
+              _buildSectionHeader('PREFERENCES'),
+              const SizedBox(height: 8),
+              RepaintBoundary(
+                child: _buildMenuCard([
+                  _MenuItem(
+                    Icons.settings_outlined,
+                    'Settings',
+                    _goToSettings,
+                  ),
                 ]),
               ),
               const SizedBox(height: 20),
@@ -198,6 +215,32 @@ class _ProfilePageState extends State<ProfilePage> {
               color: const Color(0xCCFFFFFF), // white @ 80% opacity
             ),
           ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.35),
+              ),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.person_outline, size: 13, color: Colors.white),
+                SizedBox(width: 4),
+                Text(
+                  'Guest Mode',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -217,7 +260,7 @@ class _ProfilePageState extends State<ProfilePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Sign in to unlock',
+            'Sign in to sync',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -225,9 +268,9 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
           const SizedBox(height: 12),
-          _unlockRow(Icons.bookmark_border, 'Save favourite routes'),
+          _unlockRow(Icons.place_outlined, 'Saved locations across devices'),
           const SizedBox(height: 8),
-          _unlockRow(Icons.history, 'Sync commute history'),
+          _unlockRow(Icons.cloud_done_outlined, 'Use commute tools as a guest'),
         ],
       ),
     );
@@ -522,7 +565,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 trailing: const Icon(
                   Icons.chevron_right,
-                  color: ParaColors.textSecondary,
+                  color: ParaColors.textTertiary,
+                  size: 24,
                 ),
                 onTap: items[i].onTap,
               ),
@@ -663,75 +707,6 @@ class _HelpPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
         children: [
-          // Hero card
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [ParaColors.primary, Color(0xFF1E40AF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(38),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.directions_bus,
-                        color: Colors.white,
-                        size: 28,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Para',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'PUV Navigation App',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xCCFFFFFF),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Find the best public transit routes across Cavite and Metro Manila. '
-                  'Para covers jeepneys, buses, trains, and tricycles.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Color(0xE6FFFFFF),
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
           _helpSection('Getting Started', Icons.play_circle_outline, [
             _helpItem(
               '1.',
@@ -739,7 +714,7 @@ class _HelpPage extends StatelessWidget {
             ),
             _helpItem(
               '2.',
-              'Para will calculate the best PUV routes for you — fastest, cheapest, and least transfers.',
+              'Para will calculate the best PUV routes for you: fastest, cheapest, and least transfers.',
             ),
             _helpItem(
               '3.',
@@ -751,24 +726,24 @@ class _HelpPage extends StatelessWidget {
 
           _helpSection('Features', Icons.star_outline, [
             _helpItem(
-              '🗺️',
-              'Commute — Find multi-leg PUV routes between any two points.',
+              'Map',
+              'Commute: Find multi-leg PUV routes between any two points.',
             ),
             _helpItem(
-              '🚌',
-              'Routes — Browse all available jeepney, bus, train, and tricycle routes.',
+              'Routes',
+              'Browse all available jeepney, bus, train, and tricycle routes.',
             ),
             _helpItem(
-              '📍',
-              'Live location sharing — Share your real-time location with family or friends.',
+              'Share',
+              'Share your real-time location with family or friends.',
             ),
             _helpItem(
-              '⭐',
-              'Favourites — Save frequently used routes for quick access.',
+              'Saved',
+              'Save frequently used routes for quick access.',
             ),
             _helpItem(
-              '🚦',
-              'Traffic layer — See real-time traffic conditions on the map.',
+              'Traffic',
+              'See real-time traffic conditions on the map.',
             ),
           ]),
           const SizedBox(height: 16),
@@ -788,19 +763,19 @@ class _HelpPage extends StatelessWidget {
 
           _helpSection('Troubleshooting', Icons.build_outlined, [
             _helpItem(
-              '•',
+              '-',
               'If routes don\'t load, check your internet connection and tap Retry.',
             ),
             _helpItem(
-              '•',
+              '-',
               'If your location isn\'t detected, make sure GPS is enabled and location permission is granted.',
             ),
             _helpItem(
-              '•',
+              '-',
               'If fare estimates seem off, go to Settings and verify your commuter type is set correctly.',
             ),
             _helpItem(
-              '•',
+              '-',
               'For map issues, try closing and reopening the app.',
             ),
           ]),
@@ -808,7 +783,7 @@ class _HelpPage extends StatelessWidget {
 
           _helpSection('Contact Us', Icons.mail_outline, [
             _helpItem('Email', 'support.para@gmail.com'),
-            _helpItem('', 'We typically respond within 24–48 hours.'),
+            _helpItem('', 'We typically respond within 24-48 hours.'),
           ]),
         ],
       ),

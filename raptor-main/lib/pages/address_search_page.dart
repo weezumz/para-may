@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/places_service.dart';
 import '../services/recents_service.dart';
 import '../services/saved_places_service.dart';
@@ -23,7 +22,6 @@ class AddressSearchResult {
 
   AddressSearchResult({this.origin, this.destination});
 }
-
 
 class AddressSearchPage extends StatefulWidget {
   final AddressResult? initialOrigin;
@@ -127,7 +125,12 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
   Future<void> _fetchSuggestions(String query) async {
     setState(() => _loading = true);
     final results = await PlacesService.autocomplete(query);
-    if (mounted) setState(() { _suggestions = results; _loading = false; });
+    if (mounted) {
+      setState(() {
+        _suggestions = results;
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _selectPrediction(PlacesPrediction prediction) async {
@@ -187,10 +190,15 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
 
     await SavedPlacesService.save(type, result.place!);
     setState(() => _savedPlaces[type.key] = result.place!);
-    messenger.showSnackBar(SnackBar(content: Text('"${result.place!.label}" saved.')));
+    messenger.showSnackBar(
+      SnackBar(content: Text('"${result.place!.label}" saved.')),
+    );
   }
 
-  Future<void> _onSavedPlaceLongPress(SavedPlaceType type, SavedPlace place) async {
+  Future<void> _onSavedPlaceLongPress(
+    SavedPlaceType type,
+    SavedPlace place,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
     final result = await Navigator.push<SavedPlaceAction>(
       context,
@@ -208,11 +216,15 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
     if (result.deleted) {
       await SavedPlacesService.remove(type);
       setState(() => _savedPlaces.remove(type.key));
-      messenger.showSnackBar(SnackBar(content: Text('"${place.label}" removed.')));
+      messenger.showSnackBar(
+        SnackBar(content: Text('"${place.label}" removed.')),
+      );
     } else if (result.place != null) {
       await SavedPlacesService.save(type, result.place!);
       setState(() => _savedPlaces[type.key] = result.place!);
-      messenger.showSnackBar(SnackBar(content: Text('"${result.place!.label}" updated.')));
+      messenger.showSnackBar(
+        SnackBar(content: Text('"${result.place!.label}" updated.')),
+      );
     }
   }
 
@@ -230,21 +242,12 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
 
   bool _isFavorite(String name) => _favorites.any((f) => f.name == name);
 
-  bool _requireAuth() {
-    if (Supabase.instance.client.auth.currentUser != null) return true;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Sign in to save favourites')),
-    );
-    return false;
-  }
-
   Future<void> _toggleFavorite(String name, double lat, double lon) async {
     if (_isFavorite(name)) {
       // Removing a favourite is always allowed
       await FavoritesService.remove(name);
       setState(() => _favorites.removeWhere((f) => f.name == name));
     } else {
-      if (!_requireAuth()) return;
       final addr = FavoriteAddress(name: name, lat: lat, lon: lon);
       await FavoritesService.add(addr);
       setState(() {
@@ -260,12 +263,15 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
       await FavoritesService.remove(name);
       setState(() => _favorites.removeWhere((f) => f.name == name));
     } else {
-      if (!_requireAuth()) return;
       setState(() => _loading = true);
       final result = await PlacesService.geocode(prediction);
       setState(() => _loading = false);
       if (result != null) {
-        final addr = FavoriteAddress(name: result.name, lat: result.lat, lon: result.lon);
+        final addr = FavoriteAddress(
+          name: result.name,
+          lat: result.lat,
+          lon: result.lon,
+        );
         await FavoritesService.add(addr);
         setState(() {
           _favorites.insert(0, addr);
@@ -289,7 +295,10 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
             AddressSearchResult(origin: _origin, destination: _destination),
           ),
         ),
-        title: const Text('Plan your commute', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+        title: const Text(
+          'Plan your commute',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+        ),
       ),
       body: Padding(
         padding: const EdgeInsets.all(8.0),
@@ -305,20 +314,32 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
                   Column(
                     children: [
                       Container(
-                        width: 14, height: 14,
+                        width: 14,
+                        height: 14,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: ParaColors.textPrimary, width: 2),
+                          border: Border.all(
+                            color: ParaColors.textPrimary,
+                            width: 2,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 2),
-                      ...List.generate(3, (_) => Container(
-                        width: 2, height: 5,
-                        margin: const EdgeInsets.symmetric(vertical: 1),
-                        color: ParaColors.textTertiary,
-                      )),
+                      ...List.generate(
+                        3,
+                        (_) => Container(
+                          width: 2,
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(vertical: 1),
+                          color: ParaColors.textTertiary,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      const Icon(Icons.location_on, size: 16, color: ParaColors.red),
+                      const Icon(
+                        Icons.location_on,
+                        size: 16,
+                        color: ParaColors.red,
+                      ),
                     ],
                   ),
                   const SizedBox(width: 12),
@@ -353,7 +374,11 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
                       borderRadius: BorderRadius.circular(10),
                       child: const Padding(
                         padding: EdgeInsets.all(10),
-                        child: Icon(Icons.swap_vert, color: Colors.white, size: 22),
+                        child: Icon(
+                          Icons.swap_vert,
+                          color: Colors.white,
+                          size: 22,
+                        ),
                       ),
                     ),
                   ),
@@ -386,7 +411,10 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
                         final item = _suggestions[index];
                         final isFav = _isFavorite(item.description);
                         return ListTile(
-                          leading: const Icon(Icons.location_on_outlined, color: ParaColors.textSecondary),
+                          leading: const Icon(
+                            Icons.location_on_outlined,
+                            color: ParaColors.textSecondary,
+                          ),
                           title: Text(
                             item.description,
                             maxLines: 2,
@@ -396,7 +424,9 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
                           trailing: IconButton(
                             icon: Icon(
                               isFav ? Icons.star : Icons.star_outline,
-                              color: isFav ? ParaColors.gold : ParaColors.textTertiary,
+                              color: isFav
+                                  ? ParaColors.gold
+                                  : ParaColors.textTertiary,
                             ),
                             onPressed: () => _toggleFavoritePrediction(item),
                           ),
@@ -419,121 +449,135 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
     final hasRecents = _recents.isNotEmpty;
     final hasFavorites = _favorites.isNotEmpty;
 
-    if (!hasSaved && !hasRecents && !hasFavorites) return const SizedBox.shrink();
+    if (!hasSaved && !hasRecents && !hasFavorites) {
+      return const SizedBox.shrink();
+    }
 
     final items = <Widget>[];
 
     if (hasSaved) {
-      items.add(const Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text(
-          'SAVED PLACES',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: ParaColors.textSecondary,
-            letterSpacing: 0.8,
+      items.add(
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text(
+            'SAVED PLACES',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: ParaColors.textSecondary,
+              letterSpacing: 0.8,
+            ),
           ),
         ),
-      ));
+      );
       for (final type in savedList) {
         final place = _savedPlaces[type.key]!;
         final icon = switch (type) {
-          SavedPlaceType.home   => Icons.home_outlined,
-          SavedPlaceType.work   => Icons.work_outline,
+          SavedPlaceType.home => Icons.home_outlined,
+          SavedPlaceType.work => Icons.work_outline,
           SavedPlaceType.school => Icons.school_outlined,
         };
-        items.add(ListTile(
-          leading: Icon(icon, color: ParaColors.primary),
-          title: Text(
-            place.label,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        items.add(
+          ListTile(
+            leading: Icon(icon, color: ParaColors.primary),
+            title: Text(
+              place.label,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              place.address.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => _applyResult(place.address),
+            onLongPress: () => _onSavedPlaceLongPress(type, place),
           ),
-          subtitle: Text(
-            place.address.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          onTap: () => _applyResult(place.address),
-          onLongPress: () => _onSavedPlaceLongPress(type, place),
-        ));
+        );
         items.add(const Divider(height: 1));
       }
     }
 
     if (hasFavorites) {
-      items.add(const Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text(
-          'FAVORITES',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: ParaColors.textSecondary,
-            letterSpacing: 0.8,
+      items.add(
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text(
+            'FAVORITES',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: ParaColors.textSecondary,
+              letterSpacing: 0.8,
+            ),
           ),
         ),
-      ));
+      );
       for (int i = 0; i < _favorites.length; i++) {
         final f = _favorites[i];
-        items.add(ListTile(
-          leading: const Icon(Icons.star, color: ParaColors.gold),
-          title: Text(
-            f.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
+        items.add(
+          ListTile(
+            leading: const Icon(Icons.star, color: ParaColors.gold),
+            title: Text(
+              f.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              softWrap: false,
+            ),
+            onTap: () => _applyResult(
+              AddressResult(name: f.name, lat: f.lat, lon: f.lon),
+            ),
+            trailing: IconButton(
+              icon: const Icon(Icons.star, color: ParaColors.gold),
+              onPressed: () => _toggleFavorite(f.name, f.lat, f.lon),
+            ),
           ),
-          onTap: () => _applyResult(
-            AddressResult(name: f.name, lat: f.lat, lon: f.lon),
-          ),
-          trailing: IconButton(
-            icon: const Icon(Icons.star, color: ParaColors.gold),
-            onPressed: () => _toggleFavorite(f.name, f.lat, f.lon),
-          ),
-        ));
+        );
         if (i < _favorites.length - 1) items.add(const Divider(height: 1));
       }
       items.add(const Divider(height: 1));
     }
 
     if (hasRecents) {
-      items.add(const Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text(
-          'RECENT',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: ParaColors.textSecondary,
-            letterSpacing: 0.8,
+      items.add(
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text(
+            'RECENT',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: ParaColors.textSecondary,
+              letterSpacing: 0.8,
+            ),
           ),
         ),
-      ));
+      );
       for (int i = 0; i < _recents.length; i++) {
         final r = _recents[i];
         final isFav = _isFavorite(r.name);
-        items.add(ListTile(
-          leading: const Icon(Icons.history, color: ParaColors.textSecondary),
-          title: Text(
-            r.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
-          ),
-          onTap: () => _applyResult(
-            AddressResult(name: r.name, lat: r.lat, lon: r.lon),
-          ),
-          trailing: IconButton(
-            icon: Icon(
-              isFav ? Icons.star : Icons.star_outline,
-              color: isFav ? ParaColors.gold : ParaColors.textTertiary,
+        items.add(
+          ListTile(
+            leading: const Icon(Icons.history, color: ParaColors.textSecondary),
+            title: Text(
+              r.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              softWrap: false,
             ),
-            onPressed: () => _toggleFavorite(r.name, r.lat, r.lon),
+            onTap: () => _applyResult(
+              AddressResult(name: r.name, lat: r.lat, lon: r.lon),
+            ),
+            trailing: IconButton(
+              icon: Icon(
+                isFav ? Icons.star : Icons.star_outline,
+                color: isFav ? ParaColors.gold : ParaColors.textTertiary,
+              ),
+              onPressed: () => _toggleFavorite(r.name, r.lat, r.lon),
+            ),
           ),
-        ));
+        );
         if (i < _recents.length - 1) items.add(const Divider(height: 1));
       }
     }
@@ -550,13 +594,19 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
           const SizedBox(width: 8),
           _buildSaveChip(type: SavedPlaceType.work, icon: Icons.work_outline),
           const SizedBox(width: 8),
-          _buildSaveChip(type: SavedPlaceType.school, icon: Icons.school_outlined),
+          _buildSaveChip(
+            type: SavedPlaceType.school,
+            icon: Icons.school_outlined,
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSaveChip({required SavedPlaceType type, required IconData icon}) {
+  Widget _buildSaveChip({
+    required SavedPlaceType type,
+    required IconData icon,
+  }) {
     final saved = _savedPlaces[type.key];
     return Expanded(
       child: FilledButton.tonalIcon(

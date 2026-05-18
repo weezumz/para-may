@@ -24,6 +24,7 @@ class FareConfigService {
   double _tricycleBaseFare = Fare.tricycleBaseFare;
   double _tricyclePerKm = Fare.tricyclePerKm;
   double _tricycleMinKm = Fare.tricycleMinKm;
+  double _uvExpressFlatFare = Fare.uvExpressFlatFare;
 
   bool _loaded = false;
 
@@ -61,6 +62,7 @@ class FareConfigService {
       _tricycleBaseFare = cfg['tricycle_base_fare'] ?? _tricycleBaseFare;
       _tricyclePerKm = cfg['tricycle_per_km'] ?? _tricyclePerKm;
       _tricycleMinKm = cfg['tricycle_min_km'] ?? _tricycleMinKm;
+      _uvExpressFlatFare = cfg['uv_express_flat_fare'] ?? _uvExpressFlatFare;
 
       _loaded = true;
     } catch (_) {
@@ -73,11 +75,14 @@ class FareConfigService {
     required String routeId,
     required double distanceKm,
     String commuterType = 'regular',
+    int? routeType,
   }) {
     double fare;
     final id = routeId.toUpperCase();
 
-    if (id.startsWith('ROUTE_')) {
+    if (routeType == 4) {
+      fare = _uvExpressFlatFare;
+    } else if (id.startsWith('ROUTE_')) {
       if (id.contains('LRT1') || id.contains('LRT-1')) {
         fare = _lrt1BoardingFee + (distanceKm * _lrt1PerKm);
       } else if (id.contains('MRT3') || id.contains('MRT-3')) {

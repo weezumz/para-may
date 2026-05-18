@@ -8,6 +8,7 @@ Map<int, Set<JourneyLabel>> labelJourneys(
   List<Journey> journeys,
   TransitData data, {
   String commuterType = 'regular',
+  Map<int, int> displayedEtaMinutes = const {},
 }) {
   final labels = <int, Set<JourneyLabel>>{};
   for (var i = 0; i < journeys.length; i++) {
@@ -18,7 +19,13 @@ Map<int, Set<JourneyLabel>> labelJourneys(
 
   final stats = <_JourneyStats>[
     for (var i = 0; i < journeys.length; i++)
-      _measureJourney(i, journeys[i], data, commuterType),
+      _measureJourney(
+        i,
+        journeys[i],
+        data,
+        commuterType,
+        displayedEtaMinutes[i],
+      ),
   ];
 
   final transitStats = stats.where((s) => s.transitLegs > 0).toList();
@@ -63,6 +70,7 @@ _JourneyStats _measureJourney(
   Journey journey,
   TransitData data,
   String commuterType,
+  int? displayedEtaMinutes,
 ) {
   double timeMinutes = 0;
   double fare = 0;
@@ -91,13 +99,16 @@ _JourneyStats _measureJourney(
         commuterType: commuterType,
         transitType: route.transitType,
         routeType: route.routeType,
+        routeBaseFare: route.baseFare,
+        routeFarePerKm: route.farePerKm,
+        routeMinKm: route.minKm,
       );
     }
   }
 
   return _JourneyStats(
     index: index,
-    timeMinutes: timeMinutes,
+    timeMinutes: displayedEtaMinutes?.toDouble() ?? timeMinutes,
     fare: fare,
     walkMeters: walkMeters,
     transitLegs: transitLegs,
@@ -135,6 +146,7 @@ double _legDistanceMeters(Leg leg, TransitData data) {
 double _speedMetersPerMinute(TransitType type) {
   return switch (type) {
     TransitType.train => 667.0,
+    TransitType.uvExpress => 233.0,
     TransitType.bus => 200.0,
     TransitType.tricycle => 200.0,
     TransitType.jeepney => 167.0,
@@ -144,6 +156,10 @@ double _speedMetersPerMinute(TransitType type) {
 TransitType _typeFromRouteId(String? routeId) {
   final upper = (routeId ?? '').toUpperCase();
   if (upper.startsWith('ROUTE')) return TransitType.train;
+  if (upper.contains('UVE') ||
+      RegExp(r'(^|[^A-Z])UV([^A-Z]|$)').hasMatch(upper)) {
+    return TransitType.uvExpress;
+  }
   if (upper.contains('PUB')) return TransitType.bus;
   if (upper.startsWith('TODA_') || upper.contains('TRIC')) {
     return TransitType.tricycle;

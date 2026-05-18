@@ -7,41 +7,12 @@ class JourneyLegEnricher {
 
   void clear() => _cache.clear();
 
-  /// Injects a synthetic walk leg between consecutive transit legs when RAPTOR
-  /// did not already bridge them.
   List<Leg> enrich(Journey journey, TransitData routeData) {
     final cacheKey = (identityHashCode(journey), identityHashCode(routeData));
     final cached = _cache[cacheKey];
     if (cached != null) return cached;
 
-    final result = <Leg>[];
-    for (int i = 0; i < journey.legs.length; i++) {
-      result.add(journey.legs[i]);
-      if (!journey.legs[i].isWalking &&
-          i + 1 < journey.legs.length &&
-          !journey.legs[i + 1].isWalking) {
-        final fromId = journey.legs[i].toStopId;
-        final toId = journey.legs[i + 1].fromStopId;
-        double walkDist = 0;
-        if (fromId != toId) {
-          final a = routeData.stops[fromId];
-          final b = routeData.stops[toId];
-          if (a != null && b != null) {
-            walkDist = routeData.distance(a.lat, a.lon, b.lat, b.lon);
-          }
-        }
-        result.add(
-          Leg(
-            fromStopId: fromId,
-            toStopId: toId,
-            startTime: 0,
-            endTime: 0,
-            isWalking: true,
-            distance: walkDist,
-          ),
-        );
-      }
-    }
+    final result = List<Leg>.of(journey.legs);
 
     _cache[cacheKey] = result;
     return result;
@@ -89,18 +60,33 @@ class JourneyDisplay {
   }) {
     double total = 0;
     for (final leg in journey.legs) {
-      if (leg.isWalking) continue;
-      final route = routeData.routes[leg.routeId];
-      final distKm = legDistanceMeters(leg, routeData) / 1000;
-      total += Fare.computeLegFare(
-        routeId: leg.routeId ?? '',
-        distanceKm: distKm,
+      total += calcLegFare(
+        leg: leg,
+        routeData: routeData,
         commuterType: commuterType,
-        transitType: route?.transitType,
-        routeType: route?.routeType,
       );
     }
     return total;
+  }
+
+  static double calcLegFare({
+    required Leg leg,
+    required TransitData routeData,
+    required String commuterType,
+  }) {
+    if (leg.isWalking || leg.routeId == null) return 0;
+    final route = routeData.routes[leg.routeId];
+    final distKm = legDistanceMeters(leg, routeData) / 1000;
+    return Fare.computeLegFare(
+      routeId: leg.routeId ?? '',
+      distanceKm: distKm,
+      commuterType: commuterType,
+      transitType: route?.transitType,
+      routeType: route?.routeType,
+      routeBaseFare: route?.baseFare,
+      routeFarePerKm: route?.farePerKm,
+      routeMinKm: route?.minKm,
+    );
   }
 
   /// Returns the best short label for a route chip.
@@ -126,6 +112,8 @@ class JourneyDisplay {
     switch (route?.transitType) {
       case TransitType.train:
         return 'Train';
+      case TransitType.uvExpress:
+        return 'UV Express';
       case TransitType.bus:
         return 'Bus';
       case TransitType.tricycle:

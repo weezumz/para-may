@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../ui/para_colors.dart';
+import '../main.dart' show supabase, websiteBaseUrl;
 import 'sign_in_page.dart';
 import 'terms_page.dart';
 import 'privacy_page.dart';
@@ -86,9 +87,10 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
     setState(() => _isLoading = true);
 
     try {
-      final response = await Supabase.instance.client.auth.signUp(
+      final response = await supabase.auth.signUp(
         email: email,
         password: password,
+        emailRedirectTo: websiteBaseUrl != null ? '$websiteBaseUrl/email-confirmed' : null,
         data: {'username': username},
       );
 
@@ -121,8 +123,13 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
       }
     } on AuthException catch (e) {
       if (mounted) {
+        final msg =
+            e.message.toLowerCase().contains('rate limit') ||
+                e.message.toLowerCase().contains('email rate')
+            ? 'Too many sign-up attempts. Please wait a few minutes and try again, or contact the app administrator.'
+            : e.message;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
+          SnackBar(content: Text(msg)),
         );
       }
     } catch (e) {
@@ -150,7 +157,10 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
     return Scaffold(
       appBar: AppBar(
         leading: const BackButton(color: Colors.white),
-        title: const Text('Create Account', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'Create Account',
+          style: TextStyle(color: Colors.white),
+        ),
         backgroundColor: ParaColors.primary,
         elevation: 0,
       ),
@@ -161,12 +171,12 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
           children: [
             const SizedBox(height: 16),
             const Text(
-              'Join us',
+              'Sync saved locations',
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
             const Text(
-              'Create your account to get started',
+              'Use Para as a guest, or create an account to keep saved locations available on any device.',
               style: TextStyle(fontSize: 14, color: ParaColors.textSecondary),
             ),
             const SizedBox(height: 32),
@@ -254,17 +264,29 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                           TextSpan(
                             text: 'Terms of Service',
                             style: const TextStyle(color: ParaColors.primary),
-                            recognizer: TapGestureRecognizer()..onTap = () {
-                              Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsPage()));
-                            },
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const TermsPage(),
+                                  ),
+                                );
+                              },
                           ),
                           const TextSpan(text: ' and '),
                           TextSpan(
                             text: 'Privacy Policy',
                             style: const TextStyle(color: ParaColors.primary),
-                            recognizer: TapGestureRecognizer()..onTap = () {
-                              Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyPage()));
-                            },
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const PrivacyPage(),
+                                  ),
+                                );
+                              },
                           ),
                         ],
                       ),
