@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Para — PUV Navigation App</title>
+  <meta name="description" content="Find public transit routes across Metro Manila. Jeepneys, buses, trains, and tricycles in one free app." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary: #1D6FD8;
+      --primary-dark: #1558AB;
+      --primary-light: #EBF2FC;
+      --green: #0B8043;
+      --text-primary: #1A1A1A;
+      --text-secondary: #6B7280;
+      --text-tertiary: #9CA3AF;
+      --border: #E5E7EB;
+      --surface: #F9FAFB;
+      --bg: #FFFFFF;
+      --dark: #07111F;
+      --dark-card: #0E1B2D;
+      --line-blue: #7DD3FC;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Nav ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      padding: 0 clamp(16px, 4vw, 48px);
+      height: 64px;
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      transition: box-shadow 0.3s;
+    }
+    nav.scrolled { box-shadow: 0 1px 8px rgba(0,0,0,0.06); }
+
+    .nav-brand {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none; color: inherit;
+    }
+    .nav-logo {
+      width: 34px; height: 34px;
+      background: #fff;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(29,111,216,0.12);
+    }
+    .nav-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .nav-name { font-weight: 700; font-size: 18px; color: var(--text-primary); }
+
+    .nav-links { margin-left: auto; display: flex; align-items: center; gap: 28px; }
+    .nav-links a {
+      font-size: 14px; font-weight: 500;
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--primary); }
+
+    .nav-cta {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 20px;
+      background: var(--primary);
+      color: #fff !important;
+      border-radius: 8px;
+      font-weight: 600 !important;
+      font-size: 14px !important;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .nav-cta:hover { background: var(--primary-dark); transform: translateY(-1px); }
+
+    /* ── Hero ── */
+    .hero {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      padding: 80px clamp(20px, 5vw, 80px) 60px;
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(90deg, transparent 0 72px, rgba(29,111,216,0.045) 73px 74px),
+        linear-gradient(0deg, transparent 0 72px, rgba(29,111,216,0.035) 73px 74px),
+        radial-gradient(ellipse at 70% 20%, rgba(29,111,216,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse at 20% 80%, rgba(11,128,67,0.05) 0%, transparent 50%);
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      width: 70vw;
+      height: 8px;
+      left: -8vw;
+      top: 29%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, rgba(29,111,216,0.34), rgba(11,128,67,0.42), transparent);
+      transform: rotate(-10deg);
+      animation: routeFlow 6s linear infinite;
+      pointer-events: none;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 56vw;
+      height: 8px;
+      right: -10vw;
+      bottom: 25%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, rgba(245,158,11,0.36), rgba(29,111,216,0.32), transparent);
+      transform: rotate(12deg);
+      animation: routeFlow 7s linear infinite reverse;
+      pointer-events: none;
+    }
+
+    @keyframes routeFlow {
+      0% { opacity: 0.45; background-position: 0 0; }
+      50% { opacity: 0.9; }
+      100% { opacity: 0.45; background-position: 220px 0; }
+    }
+
+    .hero-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      align-items: center;
+      width: 100%;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px;
+      background: var(--primary-light);
+      border-radius: 20px;
+      font-size: 13px; font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 20px;
+    }
+    .hero-badge-dot {
+      width: 6px; height: 6px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .hero h1 {
+      font-size: clamp(36px, 5vw, 56px);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+    .hero h1 span { color: var(--primary); }
+
+    .hero-sub {
+      font-size: 18px;
+      color: var(--text-secondary);
+      max-width: 500px;
+      margin-bottom: 36px;
+      line-height: 1.7;
+    }
+
+    .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+
+    .hero-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 28px;
+    }
+
+    .hero-metrics span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.78);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+    }
+
+    .route-intel {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 24px;
+      max-width: 560px;
+    }
+
+    .intel-card {
+      position: relative;
+      padding: 14px;
+      overflow: hidden;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgba(29,111,216,0.08);
+    }
+
+    .intel-card::after {
+      content: "";
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 10px;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary), var(--green));
+      transform-origin: left;
+      animation: loadRoute 3.8s ease-in-out infinite;
+    }
+
+    .intel-card:nth-child(2)::after { animation-delay: 0.45s; }
+    .intel-card:nth-child(3)::after { animation-delay: 0.9s; }
+
+    .intel-card small {
+      display: block;
+      color: var(--text-tertiary);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 5px;
+    }
+
+    .intel-card strong {
+      display: block;
+      color: var(--text-primary);
+      font-size: 15px;
+      line-height: 1.2;
+      margin-bottom: 12px;
+    }
+
+    @keyframes loadRoute {
+      0%, 100% { transform: scaleX(0.22); opacity: 0.55; }
+      50% { transform: scaleX(1); opacity: 1; }
+    }
+
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 14px 30px;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 12px;
+      font-size: 16px; font-weight: 600;
+      text-decoration: none;
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 14px rgba(29,111,216,0.25);
+    }
+    .btn-primary:hover {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(29,111,216,0.35);
+    }
+
+    .btn-outline {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 14px 30px;
+      background: transparent;
+      color: var(--text-primary);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 16px; font-weight: 600;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .btn-outline:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    /* Hero visual */
+    .hero-visual {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .phone-mockup {
+      width: 280px;
+      height: 560px;
+      background: linear-gradient(145deg, var(--primary), #1558AB);
+      border-radius: 36px;
+      padding: 12px;
+      box-shadow:
+        0 20px 60px rgba(29,111,216,0.25),
+        0 0 0 1px rgba(255,255,255,0.1) inset;
+      position: relative;
+      animation: float 6s ease-in-out infinite;
+      z-index: 1;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+
+    .phone-screen {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      border-radius: 26px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-header {
+      height: 52px;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 10px;
+    }
+    .phone-header .ph-logo {
+      width: 24px; height: 24px;
+      background: #fff;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .phone-header .ph-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .phone-header span { color: #fff; font-weight: 600; font-size: 14px; }
+
+    .phone-body { flex: 1; padding: 16px; overflow: hidden; }
+
+    .phone-search {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 14px;
+    }
+    .phone-search .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+    .phone-search span { font-size: 12px; color: var(--text-tertiary); }
+
+    .phone-map-strip {
+      position: relative;
+      height: 118px;
+      border-radius: 14px;
+      background:
+        linear-gradient(90deg, transparent 0 38px, rgba(29,111,216,0.08) 39px 40px),
+        linear-gradient(0deg, transparent 0 34px, rgba(29,111,216,0.07) 35px 36px),
+        var(--primary-light);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .phone-map-strip::before,
+    .phone-map-strip::after {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 150%;
+      left: -25%;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+
+    .phone-map-strip::before { top: 28px; transform: rotate(-12deg); }
+    .phone-map-strip::after { bottom: 24px; transform: rotate(15deg); }
+
+    .phone-route-line {
+      position: absolute;
+      left: 34px;
+      top: 54px;
+      width: 170px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--primary);
+      transform: rotate(18deg);
+      z-index: 2;
+    }
+
+    .phone-stop {
+      position: absolute;
+      z-index: 3;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 4px solid #fff;
+      box-shadow: 0 8px 14px rgba(29,111,216,0.24);
+    }
+
+    .phone-stop.start { left: 32px; top: 49px; }
+    .phone-stop.end { right: 39px; bottom: 31px; background: #EF4444; }
+
+    .phone-vehicle {
+      position: absolute;
+      z-index: 4;
+      left: 112px;
+      top: 47px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--primary);
+      font-size: 10px;
+      font-weight: 800;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.12);
+      animation: vehicleMove 4s ease-in-out infinite;
+    }
+
+    @keyframes vehicleMove {
+      0%, 100% { transform: translateX(-18px); }
+      50% { transform: translateX(28px); }
+    }
+
+    .phone-route-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      animation: fadeSlideUp 0.6s ease-out both;
+    }
+    .phone-route-card:nth-child(2) { animation-delay: 0.15s; }
+    .phone-route-card:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .prc-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .prc-name { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+    .prc-time { font-size: 11px; color: var(--primary); font-weight: 600; }
+    .prc-bottom { display: flex; gap: 6px; }
+    .prc-tag {
+      font-size: 10px; padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .prc-tag.jeep { background: #FEF3C7; color: #92400E; }
+    .prc-tag.bus { background: #DBEAFE; color: #1E40AF; }
+    .prc-tag.train { background: #D1FAE5; color: #065F46; }
+    .prc-tag.fare { background: var(--surface); color: var(--text-secondary); border: 1px solid var(--border); }
+
+    /* ── Features ── */
+    .features {
+      padding: 100px clamp(20px, 5vw, 80px);
+      background: var(--surface);
+    }
+
+    .features-header {
+      text-align: center;
+      margin-bottom: 60px;
+    }
+    .features-header h2 {
+      font-size: clamp(28px, 3.5vw, 40px);
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .features-header p {
+      font-size: 17px;
+      color: var(--text-secondary);
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .feature-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .feature-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+    }
+
+    .feature-icon {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      margin-bottom: 18px;
+    }
+    .fi-blue   { background: #DBEAFE; }
+    .fi-green  { background: #D1FAE5; }
+    .fi-amber  { background: #FEF3C7; }
+    .fi-purple { background: #EDE9FE; }
+    .fi-rose   { background: #FCE7F3; }
+    .fi-cyan   { background: #CFFAFE; }
+
+    .feature-card h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+    .feature-card p { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+
+    .demo {
+      padding: 100px clamp(20px, 5vw, 80px);
+      background:
+        radial-gradient(ellipse at 18% 20%, rgba(29,111,216,0.08) 0%, transparent 45%),
+        var(--bg);
+    }
+
+    .demo-wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 0.85fr 1.35fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .demo-copy h2 {
+      font-size: clamp(28px, 3.5vw, 42px);
+      font-weight: 800;
+      line-height: 1.12;
+      margin-bottom: 14px;
+    }
+
+    .demo-copy p {
+      font-size: 17px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      margin-bottom: 22px;
+    }
+
+    .demo-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .demo-badges span {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .video-frame {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border-radius: 20px;
+      background: #0F172A;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 60px rgba(29,111,216,0.18);
+    }
+
+    .video-link {
+      position: absolute;
+      inset: 0;
+      display: block;
+      color: #fff;
+      text-decoration: none;
+    }
+
+    .video-link img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.82;
+      transform: scale(1.02);
+      transition: transform 0.35s, opacity 0.35s;
+    }
+
+    .video-link:hover img {
+      opacity: 0.95;
+      transform: scale(1.06);
+    }
+
+    .video-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, rgba(15,23,42,0.12), rgba(15,23,42,0.55));
+    }
+
+    .play-button {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.96);
+      color: var(--primary);
+      font-size: 28px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.24);
+      transition: transform 0.2s;
+    }
+
+    .video-link:hover .play-button {
+      transform: scale(1.08);
+    }
+
+    .video-note {
+      margin-top: 12px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.6;
+      grid-column: 2;
+    }
+
+    .video-note a {
+      color: var(--primary);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .demo-points {
+      display: grid;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .demo-point {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(255,255,255,0.78);
+    }
+
+    .demo-point strong {
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .demo-point span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 5px var(--primary-light);
+      flex: 0 0 auto;
+    }
+
+    .system-section {
+      padding: 100px clamp(20px, 5vw, 80px);
+      background: var(--dark);
+      color: #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .system-section::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, transparent 0 64px, rgba(125,211,252,0.08) 65px 66px),
+        linear-gradient(0deg, transparent 0 64px, rgba(125,211,252,0.06) 65px 66px);
+      opacity: 0.65;
+    }
+
+    .system-wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .system-copy h2 {
+      font-size: clamp(30px, 4vw, 48px);
+      line-height: 1.08;
+      font-weight: 800;
+      margin-bottom: 16px;
+    }
+
+    .system-copy p {
+      color: rgba(255,255,255,0.72);
+      font-size: 17px;
+      line-height: 1.7;
+    }
+
+    .system-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .system-card {
+      min-height: 150px;
+      padding: 20px;
+      border: 1px solid rgba(125,211,252,0.18);
+      border-radius: 18px;
+      background: rgba(14,27,45,0.86);
+      box-shadow: 0 18px 50px rgba(0,0,0,0.2);
+    }
+
+    .system-card span {
+      display: inline-flex;
+      width: 36px;
+      height: 36px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: rgba(125,211,252,0.12);
+      color: var(--line-blue);
+      margin-bottom: 14px;
+      font-weight: 800;
+    }
+
+    .system-card h3 {
+      color: #fff;
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+.system-card p {
+      color: rgba(255,255,255,0.64);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── Vehicles ── */
+    .vehicles {
+      padding: 100px clamp(20px, 5vw, 80px);
+    }
+
+    .vehicles-header { text-align: center; margin-bottom: 50px; }
+    .vehicles-header h2 { font-size: clamp(28px, 3.5vw, 40px); font-weight: 800; margin-bottom: 12px; }
+    .vehicles-header p { font-size: 17px; color: var(--text-secondary); max-width: 500px; margin: 0 auto; }
+
+    .vehicle-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .vehicle-card {
+      text-align: center;
+      padding: 32px 20px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      transition: all 0.2s;
+    }
+    .vehicle-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+      border-color: var(--primary);
+    }
+
+    .vehicle-emoji { font-size: 42px; margin-bottom: 14px; display: block; }
+    .vehicle-card img {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      margin: 0 auto 14px;
+      padding: 8px;
+      border-radius: 14px;
+      background: var(--surface);
+    }
+    .vehicle-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .vehicle-card p { font-size: 13px; color: var(--text-secondary); }
+
+    /* ── CTA ── */
+    .cta-section {
+      padding: 80px clamp(20px, 5vw, 80px);
+      background: linear-gradient(135deg, var(--primary), #1558AB);
+      text-align: center;
+    }
+    .cta-section h2 {
+      font-size: clamp(28px, 3.5vw, 38px);
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 14px;
+    }
+    .cta-section p {
+      font-size: 17px;
+      color: rgba(255,255,255,0.8);
+      max-width: 460px;
+      margin: 0 auto 32px;
+    }
+    .cta-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 14px 36px;
+      background: #fff;
+      color: var(--primary);
+      border-radius: 12px;
+      font-size: 16px; font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+    }
+    .cta-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
+
+    /* ── Footer ── */
+    footer {
+      padding: 40px clamp(20px, 5vw, 80px);
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
+    footer p { font-size: 13px; color: var(--text-tertiary); }
+    footer a { color: var(--primary); text-decoration: none; }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .hero-content { grid-template-columns: 1fr; text-align: center; }
+      .hero-sub { margin: 0 auto 36px; }
+      .hero-actions { justify-content: center; }
+      .hero-visual { display: none; }
+      .nav-links a:not(.nav-cta) { display: none; }
+      .demo-wrap { grid-template-columns: 1fr; }
+      .demo-copy { text-align: center; }
+      .demo-badges { justify-content: center; }
+      .video-note { grid-column: auto; text-align: center; }
+      .route-intel { grid-template-columns: 1fr; margin-inline: auto; }
+      .system-wrap { grid-template-columns: 1fr; }
+      .system-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav id="navbar">
+  <a href="/" class="nav-brand">
+    <div class="nav-logo"><img src="assets/logo.png" alt="" /></div>
+    <span class="nav-name">Para</span>
+  </a>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#system">Flow</a>
+    <a href="#demo">Demo</a>
+    <a href="#vehicles">Vehicles</a>
+    <a href="mailto:support.para@gmail.com">Contact</a>
+    <a href="#download" class="nav-cta">📲 Download</a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="hero" id="home">
+  <div class="hero-content">
+    <div>
+      <div class="hero-badge">
+        <div class="hero-badge-dot"></div>
+        Metro Manila PUV route planning
+      </div>
+      <h1>Navigate public transit <span>with confidence.</span></h1>
+      <p class="hero-sub">
+        Para helps commuters compare jeepney, bus, train, and tricycle route options for Metro Manila.
+        Estimate fares, review transfers, save frequent trips, and start guided commute mode for free.
+      </p>
+      <div class="hero-actions">
+        <a href="#download" class="btn-primary">📲 Get Para Free</a>
+        <a href="#features" class="btn-outline">Learn More →</a>
+      </div>
+      <div class="hero-metrics" aria-label="Para route highlights">
+        <span>Fastest route</span>
+        <span>Cheapest fare</span>
+        <span>Fewest transfers</span>
+      </div>
+      <div class="route-intel" aria-label="Sample Para route comparison">
+        <div class="intel-card">
+          <small>Route label</small>
+          <strong>Fastest</strong>
+        </div>
+        <div class="intel-card">
+          <small>Fare estimate</small>
+          <strong>PHP 25</strong>
+        </div>
+        <div class="intel-card">
+          <small>Transfer view</small>
+          <strong>Walk -> Jeep -> Train</strong>
+        </div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="phone-mockup">
+        <div class="phone-screen">
+          <div class="phone-header">
+            <div class="ph-logo"><img src="assets/logo.png" alt="" /></div>
+            <span>Para</span>
+          </div>
+          <div class="phone-body">
+            <div class="phone-search">
+              <div class="dot"></div>
+              <span>Where are you going?</span>
+            </div>
+            <div class="phone-map-strip" aria-hidden="true">
+              <span class="phone-route-line"></span>
+              <span class="phone-stop start"></span>
+              <span class="phone-stop end"></span>
+              <span class="phone-vehicle">PUJ</span>
+            </div>
+            <div class="phone-route-card">
+              <div class="prc-top">
+                <span class="prc-name">Quezon Ave -> Cubao</span>
+                <span class="prc-time">~35 min</span>
+              </div>
+              <div class="prc-bottom">
+                <span class="prc-tag jeep">Jeepney</span>
+                <span class="prc-tag fare">₱25</span>
+              </div>
+            </div>
+            <div class="phone-route-card">
+              <div class="prc-top">
+                <span class="prc-name">Taft Ave -> North Ave</span>
+                <span class="prc-time">~50 min</span>
+              </div>
+              <div class="prc-bottom">
+                <span class="prc-tag bus">Bus</span>
+                <span class="prc-tag fare">₱47</span>
+              </div>
+            </div>
+            <div class="phone-route-card">
+              <div class="prc-top">
+                <span class="prc-name">Baclaran -> Monumento</span>
+                <span class="prc-time">~28 min</span>
+              </div>
+              <div class="prc-bottom">
+                <span class="prc-tag train">LRT-1</span>
+                <span class="prc-tag fare">₱30</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features -->
+<section class="features" id="features">
+  <div class="features-header">
+    <h2>Everything you need to commute</h2>
+    <p>Para combines route planning, fare estimation, saved trips, and guided commute support in one free app.</p>
+  </div>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon fi-blue">🗺️</div>
+      <h3>Smart Route Planning</h3>
+      <p>Enter your origin and destination — Para finds the fastest, cheapest, and fewest-transfer routes using the RAPTOR algorithm.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-green">💰</div>
+      <h3>Fare Estimation</h3>
+      <p>Estimate fares for each leg of your journey. Supports student, senior, and PWD discounts automatically.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-amber">🚦</div>
+      <h3>Live Traffic Layer</h3>
+      <p>Use the map traffic layer to understand congestion before starting a commute.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-purple">📍</div>
+      <h3>Live Location Sharing</h3>
+      <p>Share your real-time location with family or friends while commuting. They can track you via a web link.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-rose">⭐</div>
+      <h3>Favourite Routes</h3>
+      <p>Save the routes you use every day for instant access. No need to search again.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-cyan">🔄</div>
+      <h3>Route Data Updates</h3>
+      <p>Route information can refresh when new data is published through the backend.</p>
+    </div>
+  </div>
+</section>
+
+<!-- System -->
+<section class="system-section" id="system">
+  <div class="system-wrap">
+    <div class="system-copy">
+      <h2>A commute flow built around real PUV decisions.</h2>
+      <p>
+        Para keeps the thesis scope focused: search for a trip, compare route choices, understand fare and transfer tradeoffs,
+        then follow the commute one leg at a time.
+      </p>
+    </div>
+    <div class="system-grid">
+      <div class="system-card">
+        <span>01</span>
+        <h3>Plan</h3>
+        <p>Choose origin and destination, then generate available PUV route options.</p>
+      </div>
+      <div class="system-card">
+        <span>02</span>
+        <h3>Compare</h3>
+        <p>Review fastest, cheapest, and fewer-transfer labels before picking a route.</p>
+      </div>
+      <div class="system-card">
+        <span>03</span>
+        <h3>Navigate</h3>
+        <p>Follow walking, boarding, riding, transfer, and arrival steps during commute mode.</p>
+      </div>
+      <div class="system-card">
+        <span>04</span>
+        <h3>Save</h3>
+        <p>Keep frequent places, saved routes, and commute history for easier repeat trips.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Demo -->
+<section class="demo" id="demo">
+  <div class="demo-wrap">
+    <div class="demo-copy">
+      <h2>Watch Para in action</h2>
+      <p>
+        See how Para presents route options, fare estimates, and commute guidance before riders start their trip.
+      </p>
+      <div class="demo-badges" aria-label="Demo highlights">
+        <span>Route planning</span>
+        <span>PUV options</span>
+        <span>Navigation flow</span>
+      </div>
+      <div class="demo-points">
+        <div class="demo-point"><span></span><strong>Compare route labels before choosing.</strong></div>
+        <div class="demo-point"><span></span><strong>Preview fares and transfer steps clearly.</strong></div>
+        <div class="demo-point"><span></span><strong>Move from planning into guided commute mode.</strong></div>
+      </div>
+    </div>
+    <div class="video-frame">
+      <a
+        class="video-link"
+        href="https://www.youtube.com/watch?v=Q9zvgcOrTtw"
+        target="_blank"
+        rel="noopener"
+        aria-label="Open Para app video demonstration on YouTube">
+        <img src="https://img.youtube.com/vi/Q9zvgcOrTtw/hqdefault.jpg" alt="Para app video demonstration preview" />
+        <span class="video-overlay"><span class="play-button">▶</span></span>
+      </a>
+    </div>
+    <p class="video-note">
+      The demo opens on YouTube so it works even when you preview this website directly from your files.
+    </p>
+  </div>
+</section>
+
+<!-- Vehicles -->
+<section class="vehicles" id="vehicles">
+  <div class="vehicles-header">
+    <h2>All PUVs, one app</h2>
+    <p>Para covers every public vehicle type in the Philippine transit system.</p>
+  </div>
+  <div class="vehicle-grid">
+    <div class="vehicle-card">
+      <img src="assets/jeepney.png" alt="" />
+      <h3>Jeepney</h3>
+      <p>Traditional & Modern PUJ routes</p>
+    </div>
+    <div class="vehicle-card">
+      <img src="assets/bus.png" alt="" />
+      <h3>Bus</h3>
+      <p>City & provincial bus lines</p>
+    </div>
+    <div class="vehicle-card">
+      <img src="assets/train.png" alt="" />
+      <h3>Train</h3>
+      <p>LRT-1, LRT-2, MRT-3</p>
+    </div>
+    <div class="vehicle-card">
+      <img src="assets/jeepney.png" alt="" />
+      <h3>Tricycle</h3>
+      <p>Local LGU-regulated routes</p>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section" id="download">
+  <h2>Ready to commute smarter?</h2>
+  <p>Para is designed as a free commute-planning app for Metro Manila PUV riders.</p>
+  <a href="#demo" class="cta-btn">Watch the Demo</a>
+</section>
+
+<!-- Footer -->
+<footer>
+  <p>© 2026 Para. Built for Filipino commuters. <a href="mailto:support.para@gmail.com">support.para@gmail.com</a></p>
+</footer>
+
+<script>
+  // Navbar shadow on scroll
+  const nav = document.getElementById('navbar');
+  window.addEventListener('scroll', () => {
+    nav.classList.toggle('scrolled', window.scrollY > 10);
+  });
+
+  document.querySelectorAll('.feature-card, .system-card, .vehicle-card, .demo-copy, .video-frame')
+    .forEach((item) => item.classList.add('reveal'));
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.16 });
+
+  document.querySelectorAll('.reveal').forEach((item) => observer.observe(item));
+</script>
+</body>
+</html>

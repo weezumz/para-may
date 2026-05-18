@@ -1,0 +1,27 @@
+{
+  "stops": [
+    ["demo_uv_moa", "SM Mall of Asia", 14.5353, 120.9822],
+    ["demo_uv_buendia", "Buendia Avenue", 14.5542, 120.9963],
+    ["demo_uv_ayala", "Ayala Center", 14.5503, 121.0254],
+    ["demo_tri_plaza", "Town Plaza", 14.5891, 120.9817],
+    ["demo_tri_market", "Public Market", 14.5912, 120.9845],
+    ["demo_tri_terminal", "TODA Terminal", 14.5934, 120.9871]
+  ],
+  "routes": [
+    ["DEMO_UV_MOA_MAKATI", "UV MOA-Makati", "SM Mall of Asia - Makati UV Express", 4],
+    ["TODA_DEMO_TOWN_LOOP", "TODA Loop", "Town Plaza - Public Market Tricycle", 6]
+  ],
+  "trips": [
+    ["demo_uv_trip", "DEMO_UV_MOA_MAKATI", "daily", null],
+    ["demo_tri_trip", "TODA_DEMO_TOWN_LOOP", "daily", null]
+  ],
+  "stop_times": [
+    ["demo_uv_trip", "demo_uv_moa", 21600, 21600, 1],
+    ["demo_uv_trip", "demo_uv_buendia", 22800, 22800, 2],
+    ["demo_uv_trip", "demo_uv_ayala", 24000, 24000, 3],
+    ["demo_tri_trip", "demo_tri_plaza", 21600, 21600, 1],
+    ["demo_tri_trip", "demo_tri_market", 21900, 21900, 2],
+    ["demo_tri_trip", "demo_tri_terminal", 22200, 22200, 3]
+  ],
+  "shapes": {}
+}
